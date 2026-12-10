@@ -1,24 +1,138 @@
+{% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <title>Форум</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE PLAZA // ZINE</title>
+  <!-- Шрифты -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet" />
+  <!-- Наш CSS -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-    <h1>Все темы форума</h1>
-    
-    <a href="{% url 'topic-create' %}">Создать новый пост</a>
-    
-    <hr>
-    
-    {% for topic in topics %}
-        <div>
-            <h2>{{ topic.title }}</h2>
-            <p>{{ topic.description }}</p>
-            <small>Автор: {{ topic.creator }} | Дата: {{ topic.created_at }}</small>
+  <div class="container">
+    <!-- Шапка -->
+    <header class="topbar">
+      <a href="{% url 'home' %}" class="brand">
+        THE PLAZA // ZINE <span class="brand-badge">5.2 LTS</span>
+      </a>
+      <div class="nav-actions">
+        <a href="{% url 'home' %}" class="btn">Все</a>
+        
+        {% if user.is_authenticated %}
+          <a href="{% url 'topic-create' %}" class="btn btn-primary">+ Написать</a>
+          <button type="button" class="btn">Личка в новом окне</button>
+          <span class="user-chip">@{{ user.username }}</span>
+          <a href="/admin/logout/" class="btn btn-coral">Выйти</a>
+        {% else %}
+          <a href="/admin/login/" class="btn btn-primary">Вход / Регистрация</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Левая панель управления -->
+      <aside class="control-panel">
+        <div class="panel-block">
+          <h2 class="widget-title">Панель управления</h2>
+          {% if user.is_authenticated %}
+            <div class="post-time">Аккаунт: <strong>@{{ user.username }}</strong></div>
+            <div class="nav-actions meta-note">
+              <a href="{% url 'topic-create' %}" class="btn btn-primary btn-sm">+ Пост</a>
+              <button type="button" class="btn btn-sm">Личка</button>
+            </div>
+          {% else %}
+            <div class="post-time">Войди, чтобы писать посты.</div>
+          {% endif %}
         </div>
-        <hr>
-    {% empty %}
-        <p>Пока нет ни одного поста. Создайте первый!</p>
-    {% endfor %}
+
+        <div class="panel-block">
+          <h2 class="widget-title">Темы</h2>
+          {% for topic in topics|slice:":3" %}
+            <div class="theme-row">
+              <span class="tag">#{{ topic.title }}</span>
+              <button class="btn btn-primary btn-sm" disabled>Поднято</button>
+            </div>
+          {% empty %}
+            <span class="post-time">Тем пока нет.</span>
+          {% endfor %}
+        </div>
+      </aside>
+
+      <!-- Лента постов -->
+      <main class="feed-wrapper">
+        <div class="section-header">
+          <h1 class="section-title">Лента</h1>
+          <div class="nav-actions">
+            <span class="pill active">🔥 Топ</span>
+            <span class="pill">★ Оценки</span>
+            <span class="pill">⚡ Новое</span>
+          </div>
+        </div>
+
+        <div class="cards-grid">
+          {% for topic in topics %}
+            <article class="card">
+              <div>
+                <div class="card-top">
+                  <div class="author-row">
+                    <div class="avatar">{{ topic.creator.username|slice:":2"|upper|default:"AN" }}</div>
+                    <div>
+                      <span class="author-name">@{{ topic.creator.username|default:"Аноним" }}</span>
+                      <span class="post-time">{{ topic.created_at|date:"d M, H:i" }} · #{{ topic.title }}</span>
+                    </div>
+                  </div>
+                  <span class="score-badge">★ {{ topic.rating|floatformat:1 }}</span>
+                </div>
+
+                <p class="card-excerpt">{{ topic.description }}</p>
+              </div>
+
+              <div>
+                <div class="rating-box">
+                  <span class="rating-label">Оценка:</span>
+                  <div class="rating-buttons">
+                    <button class="rate-btn">1</button>
+                    <button class="rate-btn">2</button>
+                    <button class="rate-btn">3</button>
+                    <button class="rate-btn">4</button>
+                    <button class="rate-btn">5</button>
+                  </div>
+                </div>
+
+                <div class="card-actions">
+                  <button class="icon-btn">▲ <span>{{ topic.replies_count|default:"0" }}</span></button>
+                  <button class="icon-btn">▼</button>
+                </div>
+              </div>
+            </article>
+          {% empty %}
+            <p class="empty-msg">Пока пусто. <a href="{% url 'topic-create' %}">Напиши первый пост!</a></p>
+          {% endfor %}
+        </div>
+      </main>
+
+      <!-- Правая колонка: участники -->
+      <aside class="sidebar">
+        <div class="widget">
+          <h2 class="widget-title">Участники</h2>
+          {% if user.is_authenticated %}
+             <div class="user-item">
+              <div>
+                <strong>{{ user.username }}</strong>
+                <div class="post-time">Постов: {{ topics.count }}</div>
+              </div>
+              <span class="pill">ID {{ user.id }}</span>
+            </div>
+          {% else %}
+            <span class="post-time">Войдите, чтобы увидеть участников</span>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+  </div>
 </body>
 </html>
