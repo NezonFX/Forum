@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Форум</title>
+</head>
+<body>
+    <h1>Все темы форума</h1>
+    
+    <a href="{% url 'topic-create' %}">Создать новый пост</a>
+    
+    <hr>
+    
+    {% for topic in topics %}
+        <div>
+            <h2>{{ topic.title }}</h2>
+            <p>{{ topic.description }}</p>
+            <small>Автор: {{ topic.creator }} | Дата: {{ topic.created_at }}</small>
+        </div>
+        <hr>
+    {% empty %}
+        <p>Пока нет ни одного поста. Создайте первый!</p>
+    {% endfor %}
+</body>
+</html>
