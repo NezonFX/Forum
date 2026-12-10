@@ -1,0 +1,128 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 40px 15px;
+    background: #f4f1ea;
+    color: #111111;
+    font-family: "Courier New", Courier, monospace;
+}
+
+.box {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 28px;
+    background: #ffffff;
+    border: 2px solid #111111;
+    box-shadow: 6px 6px 0px #111111;
+}
+
+.zine-header {
+    margin: 0 0 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #111111;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+h2 {
+    margin: 0 0 20px;
+    font-size: 22px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.field {
+    margin-bottom: 16px;
+}
+
+label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+input {
+    width: 100%;
+    padding: 10px;
+    background: #f9f8f4;
+    color: #111111;
+    border: 2px solid #111111;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px;
+}
+
+input:focus {
+    outline: none;
+    background: #ffffff;
+    box-shadow: 3px 3px 0px #111111;
+}
+
+button, .btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-top: 12px;
+    background: #111111;
+    color: #ffffff;
+    border: 2px solid #111111;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+button:hover, .btn:hover {
+    background: #ffffff;
+    color: #111111;
+}
+
+.errorlist {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: #d00000;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.msg {
+    padding: 10px;
+    margin-bottom: 16px;
+    background: #f4f1ea;
+    border: 2px solid #111111;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.bottom-link {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px dashed #111111;
+    font-size: 13px;
+}
+
+.bottom-link a {
+    color: #111111;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.avatar {
+    width: 100px;
+    height: 100px;
+    object-fit: cover;
+    display: block;
+    margin-bottom: 16px;
+    border: 2px solid #111111;
+    box-shadow: 4px 4px 0px #111111;
+}

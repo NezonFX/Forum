@@ -1,0 +1,81 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация - THE PLAZA // ZINE</title>
+    <link rel="stylesheet" href="{% static 'main/auth.css' %}">
+</head>
+<body>
+    <div class="box">
+        <div class="zine-header">THE PLAZA // ZINE — ISSUE 01</div>
+        <h2>Регистрация</h2>
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="msg">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="field">
+                <label>Логин:</label>
+                {{ form.username }}
+                {{ form.username.errors }}
+            </div>
+
+            <div class="field">
+                <label>Email:</label>
+                {{ form.email }}
+                {{ form.email.errors }}
+            </div>
+
+            <div class="field">
+                <label>Аватарка:</label>
+                {{ form.profile_photo_path }}
+                {{ form.profile_photo_path.errors }}
+            </div>
+
+            <div class="field">
+                <label>Пароль:</label>
+                {{ form.password1 }}
+                {{ form.password1.errors }}
+            </div>
+
+            <div class="field">
+                <label>Повторите пароль:</label>
+                {{ form.password2 }}
+                {{ form.password2.errors }}
+            </div>
+
+            <div class="field show-pass">
+                <label class="check-label">
+                    <input type="checkbox" id="toggle-password">
+                    <span>Показать пароль</span>
+                </label>
+            </div>
+
+            <button type="submit">Зарегистрироваться</button>
+        </form>
+
+        <p class="bottom-link">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+    </div>
+
+    <script>
+        const togglePass = document.getElementById("toggle-password");
+        togglePass.addEventListener("change", function () {
+            const passInputs = document.querySelectorAll('input[type="password"], input[data-pass="1"]');
+            passInputs.forEach(function (input) {
+                if (togglePass.checked) {
+                    input.dataset.pass = "1";
+                    input.type = "text";
+                } else {
+                    input.type = "password";
+                }
+            });
+        });
+    </script>
+</body>
+</html>
