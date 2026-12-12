@@ -1,17 +1,56 @@
+{% load static %}
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <title>Создать пост</title>
+    <meta charset="UTF-8">
+    <title>Создать новую тему - THE PLAZA // ZINE</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-    <h1>Создать новую тему</h1>
-    
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Опубликовать</button>
-    </form>
-    
-    <a href="{% url 'home' %}">На главную</a>
+    <div class="box">
+        <div class="zine-header">THE PLAZA // ZINE — НОВЫЙ ПОСТ</div>
+        <h2>Создать новую тему</h2>
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {{ form.non_field_errors }}
+
+            <div class="field">
+                <label for="{{ form.title.id_for_label }}">Заголовок:</label>
+                {{ form.title }}
+                {{ form.title.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.description.id_for_label }}">Описание:</label>
+                {{ form.description }}
+                {{ form.description.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.categories.id_for_label }}">Категории:</label>
+                {{ form.categories }}
+                {{ form.categories.errors }}
+            </div>
+
+            {% for field in form %}
+                {% if field.name not in 'title,description,categories' %}
+                    <div class="field">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}:</label>
+                        {{ field }}
+                        {{ field.errors }}
+                    </div>
+                {% endif %}
+            {% endfor %}
+
+            <button type="submit">Опубликовать</button>
+        </form>
+
+        <div class="bottom-link">
+            <a href="{% url 'home' %}">← На главную</a>
+        </div>
+    </div>
+
 </body>
 </html>

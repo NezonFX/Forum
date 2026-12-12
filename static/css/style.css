@@ -326,3 +326,108 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+.container {
+  max-width: 800px;
+  margin: 40px auto;
+}
+
+.form-card {
+  background: var(--surface);
+  border: var(--border);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: var(--border);
+}
+
+.section-title {
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: 1.2rem;
+  text-transform: uppercase;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  border: var(--border);
+  padding: 10px 12px;
+  background: var(--bg);
+  font-family: "Inter", sans-serif;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  outline: none;
+  background: var(--surface);
+  box-shadow: 3px 3px 0px var(--ink);
+}
+
+/* Кнопка */
+.btn {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  padding: 10px 15px;
+  border: var(--border);
+  background: var(--surface);
+  box-shadow: 3px 3px 0px var(--ink);
+  cursor: pointer;
+  display: inline-block;
+  text-align: center;
+}
+
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px var(--ink);
+}
+
+.btn-primary {
+  background: var(--yellow);
+}
+
+.full-btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.bottom-link {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px dashed #111111;
+  font-size: 14px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.inline-form {
+    display: inline-block;
+    margin: 0;
+}

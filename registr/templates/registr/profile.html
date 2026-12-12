@@ -1,0 +1,30 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Профиль - THE PLAZA // ZINE</title>
+    <link rel="stylesheet" href="{% static 'main/auth.css' %}">
+</head>
+<body class="body">
+    <div class="box">
+        <h2>Профиль</h2>
+
+        {% if messages %}
+            {% for message in messages %}
+                <p class="msg">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+
+        {% if user.profile_photo_path %}
+            <img src="{{ user.profile_photo_path.url }}" alt="Аватар" class="avatar">
+        {% endif %}
+
+        <p><b>Логин:</b> {{ user.username }}</p>
+        <p><b>Email:</b> {{ user.email }}</p>
+        <p><b>Роль:</b> {{ user.get_role_display }}</p>
+
+        <a href="{% url 'logout' %}" class="btn">Выйти</a>
+    </div>
+</body>
+</html>
