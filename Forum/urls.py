@@ -15,17 +15,23 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include 
+from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
+from main.views import home, rate_topic, react_message, topic_create
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("", include("main.urls")),
+    path('admin/', admin.site.urls),
+    path('', home, name='home'),
+    path('', include('main.urls')),
+    path('', include('registr.urls')),
+    path('messages/', include('personal_messages.urls')),
+    path('message/', RedirectView.as_view(pattern_name='chat_list', permanent=False)),
+    path('topics/create/', topic_create, name='topic-create'),
+    path('rate/<int:topic_id>/', rate_topic, name='rate_topic'),
+    path('react/<int:topic_id>/', react_message, name='react_message'),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
-
-

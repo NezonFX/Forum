@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
-from .models import User
+from .models import Topic, User
 
 
 class RegisterForm(UserCreationForm):
@@ -39,3 +39,14 @@ class LoginForm(AuthenticationForm):
         initial=True,
         label="Запомнить меня на 30 дней"
     )
+
+
+class TopicForm(forms.ModelForm):
+    class Meta:
+        model = Topic
+        fields = ['title', 'description', 'categories']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Введите заголовок'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Описание темы'}),
+            'categories': forms.SelectMultiple(attrs={'class': 'form-control'}),
+        }

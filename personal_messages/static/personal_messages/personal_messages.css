@@ -1,0 +1,158 @@
+
+.chat-list-container {
+    max-width: 800px;
+    margin: 40px auto;
+    background: var(--surface);
+    border: var(--border);
+    box-shadow: var(--shadow-lg);
+    padding: 24px;
+}
+
+.chat-list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: var(--border);
+}
+.chat-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px;
+    border: 2px solid var(--ink);
+    background: var(--bg);
+    margin-bottom: 12px;
+    transition: transform 0.1s;
+}
+
+.chat-item:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0px var(--ink);
+}
+
+.chat-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.chat-item-name {
+    font-weight: 800;
+    font-size: 1.1rem;
+}
+
+.chat-item-last-msg {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.85rem;
+    color: #555;
+}
+
+.chat-window {
+    max-width: 800px;
+    margin: 40px auto;
+    background: var(--surface);
+    border: var(--border);
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    height: 75vh;
+}
+
+.chat-window-header {
+    padding: 15px 20px;
+    background: var(--bg);
+    border-bottom: var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    background: var(--surface);
+    background-image: radial-gradient(rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+
+.message {
+    max-width: 75%;
+    display: flex;
+    flex-direction: column;
+}
+
+
+.message.my-message {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+
+.message.their-message {
+    align-self: flex-start;
+    align-items: flex-start;
+}
+
+.message-sender {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #555;
+}
+
+.message-text {
+    padding: 10px 15px;
+    border: 2px solid var(--ink);
+    font-size: 0.95rem;
+    line-height: 1.4;
+    word-wrap: break-word;
+}
+
+
+.my-message .message-text {
+    background: var(--yellow);
+    border-bottom-right-radius: 0;
+}
+
+.their-message .message-text {
+    background: var(--surface);
+    border-bottom-left-radius: 0;
+}
+
+.message-time {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    color: #888;
+    margin-top: 4px;
+}
+
+
+.chat-input-area {
+    padding: 15px 20px;
+    background: var(--bg);
+    border-top: var(--border);
+    display: flex;
+    gap: 10px;
+}
+
+.chat-input-area input[type="text"] {
+    flex: 1;
+    padding: 12px;
+    border: 2px solid var(--ink);
+    font-family: "Inter", sans-serif;
+    font-size: 0.95rem;
+    background: var(--surface);
+}
+
+.chat-input-area input[type="text"]:focus {
+    outline: none;
+    box-shadow: 3px 3px 0px var(--ink);
+}
