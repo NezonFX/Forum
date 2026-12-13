@@ -34,3 +34,8 @@ class LoginForm(AuthenticationForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"placeholder": "Пароль"})
     )
+    remember_me = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Запомнить меня на 30 дней"
+    )

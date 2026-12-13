@@ -33,11 +33,15 @@ def login_view(request):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            if form.cleaned_data.get("remember_me"):
+                request.session.set_expiry(60*60*24*30)
+            else:
+                request.session.set_expiry(0)
             return redirect("profile")
         else:
             messages.error(request, "Неверный логин или пароль")
     else:
-        form = LoginForm()
+        form = LoginForm(request)
 
     return render(request, "main/login.html", {"form": form})
 
@@ -49,5 +53,20 @@ def logout_view(request):
 
 @login_required(login_url="login")
 def profile_view(request):
+    if request.method == "POST":
+        photo = request.FILES.get("profile_photo_path")
+        if photo:
+            request.user.profile_photo_path = photo
+            request.user.save()
+            messages.success(request, "Фото профиля обновлено")
+        return redirect("profile")
+    
     return render(request, "main/profile.html")
+
+@login_required(login_url="login")
+def messages_view(request):
+    return render(request, "main/messages.html")
+
+def home_view(request):
+    return render(request, "main/home.html")
 
