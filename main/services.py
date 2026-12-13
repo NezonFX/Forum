@@ -3,12 +3,13 @@ import random
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.mail import send_mail
-from django.db.models import Count, Q
+from django.db.models import Count, Q, F
 from .models import *
 
 
 
-## User functions
+## User ----------------------------------------------------------------------------------
+
 def register_user(username: str, email: str, password: str) -> dict:
     """
        Регистрирует нового пользователя с хэшированием пароля.
@@ -179,4 +180,275 @@ def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
     user.save(update_fields=["password"])
 
     reset_obj.delete()
+    return True
+
+## Topic and categories -----------------------------------------------------------------
+
+def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
+    """
+    Вспомогательная функция: проверяет, может ли пользователь менять или удалять тему.
+    Доступ разрешён создателю темы, модератору или администратору.
+    """
+    user = User.objects.filter(id=user_id).first()
+    if not user:
+        raise ValidationError("Пользователь не найден.")
+
+    is_creator = topic.creator_id == user.id
+    is_staff = user.role in ("moderator", "admin")
+
+    if not (is_creator or is_staff):
+        raise PermissionDenied("У вас нет прав для изменения этой темы.")
+
+    return user
+
+def get_all_categories() -> list[dict]:
+    """
+    Возвращает список всех категорий для фильтров и формы создания темы.
+    """
+    categories=Category.objects.all().order_by("title")
+    return [{"id":cat.id,"title":cat.id} for cat in categories]
+
+def get_topics(
+    category_ids: list[int] = None,
+    status: str = None,
+    search_query: str = None,
+    sort_by: str = "-created_at"
+) -> list[dict]:
+    """
+    Возвращает отфильтрованный и отсортированный список тем.
+    """
+
+    allowed_sorts = {
+        "-created_at", "created_at",
+        "-views_count", "views_count",
+        "-replies_count", "replies_count",
+        "-rating", "rating",
+    }
+
+    if sort_by not in allowed_sorts:
+        sort_by="-created_at"
+
+    queryset=Topic.objects.select_related("creator").prefetch_related("categories")
+
+    if category_ids:
+        for category_id in category_ids:
+            queryset = queryset.filter(categories__id=category_id)
+
+    if status  is not None:
+        queryset = queryset.filter(status  =status )
+
+    if search_query:
+        queryset = queryset.filter(
+            Q(title__icontains=search_query) | Q(description__icontains=search_query)
+        )
+    topics=queryset.distinct().order_by(sort_by)
+    return [
+        {
+            "id": topic.id,
+            "title": topic.title,
+            "status": topic.status,
+            "creator_username": topic.creator.username if topic.creator else "Удалённый пользователь",
+            "categories": [cat.title for cat in topic.categories.all()],
+            "views_count": topic.views_count,
+            "replies_count": topic.replies_count,
+            "rating": round(topic.rating, 2),
+            "created_at": topic.created_at.strftime("%Y-%m-%d %H:%M"),
+        }
+        for topic in topics
+    ]
+
+def get_topic_detail(topic_id: int, current_user_id: int = None) -> dict | None:
+    """
+    Увеличивает счётчик просмотров на 1 и возвращает полную информацию о теме,
+    включая статус подписки и оценку текущего пользователя.
+    """
+    updated_count = Topic.objects.filter(id=topic_id).update(views_count=F("views_count") + 1)
+    if not updated_count:
+        return None
+    topic=(
+        Topic.objects.select_related("creator")
+        .prefetch_related("categories")
+        .filter(id=topic_id)
+        .first()
+    )
+
+    is_subscribed = False
+    user_reaction = None
+
+    if current_user_id is not None:
+        is_subscribed=TopicSubscription.objects.filter(topic_id=topic_id,subscriber_id=current_user_id).exists()
+
+        reaction_obj= TopicReaction.objects.filter(topic_id=topic_id,reaction_author_id=current_user_id).first()
+
+        if reaction_obj:
+            user_reaction=reaction_obj
+
+    return {
+        "id": topic.id,
+        "title": topic.title,
+        "description": topic.description,
+        "status": topic.status,
+        "creator_id": topic.creator_id,
+        "creator_username": topic.creator.username if topic.creator else "Удалённый пользователь",
+        "creator_avatar": (
+            topic.creator.profile_photo_path.url
+            if topic.creator and topic.creator.profile_photo_path
+            else None
+        ),
+        "categories": [{"id": cat.id, "title": cat.title} for cat in topic.categories.all()],
+        "views_count": topic.views_count,
+        "replies_count": topic.replies_count,
+        "rating": round(topic.rating, 2),
+        "created_at": topic.created_at.strftime("%Y-%m-%d %H:%M"),
+        "is_subscribed": is_subscribed,
+        "user_reaction": user_reaction,
+    }
+
+def create_topic(
+    creator_id: int,
+    title: str,
+    description: str,
+    category_ids: list[int] = None
+) -> dict:
+    """
+    Создаёт новую тему и привязывает к ней выбранные категории.
+    """
+    creator=User.objects.filter(id=creator_id).first()
+    if not creator:
+        raise ValidationError("Автор не найден.")
+
+    if not title or not title.strip():
+        raise ValidationError("Заголовок темы не может быть пустым.")
+
+    topic=Topic.objects.create(
+        creator=creator,
+        title=title.strip(),
+        description=description
+    )
+    if category_ids:
+        valid_categories=Category.objects.filter(id__in=category_ids)
+        topic.categories.set(valid_categories)
+
+    return {
+        "id": topic.id,
+        "title": topic.title,
+        "status": topic.status,
+        "description": topic.description,
+        "creator_username": creator.username,
+        "categories": [cat.title for cat in topic.categories.all()],
+        "created_at": topic.created_at.strftime("%Y-%m-%d %H:%M"),
+    }
+
+def update_topic(
+    topic_id: int,
+    user_id: int,
+    title: str = None,
+    description: str = None,
+    category_ids: list[int] = None
+) -> dict:
+    """
+    Обновляет заголовок, описание или категории темы (доступно автору или модератору/админу).
+    """
+    topic=Topic.objects.filter(id=topic_id).first()
+    if not topic:
+        raise ValidationError("Тема не найдена.")
+
+    _check_topic_edit_permission(topic,user_id)
+
+    if title is not None:
+        if not title.strip():
+            raise ValidationError("Заголовок темы не может быть пустым.")
+        topic.title = title.strip()
+
+    if description is not None:
+        topic.description=description
+
+    topic.save()
+
+    if category_ids:
+        valid_categories=Category.objects.filter(id__in=category_ids)
+        topic.categories.set(valid_categories)
+
+    return {
+        "id": topic.id,
+        "title": topic.title,
+        "status": topic.status,
+        "description": topic.description,
+        "categories": [cat.title for cat in topic.categories.all()],
+    }
+
+def change_topic_status(topic_id: int, user_id: int, new_status: str) -> dict:
+    """
+    Меняет статус темы ('open', 'closed', 'pinned').
+    Закреплять ('pinned') могут только модераторы и админы.
+    """
+    topic = Topic.objects.filter(id=topic_id).first()
+    if not topic:
+        raise ValidationError("Тема не найдена.")
+
+    user=_check_topic_edit_permission(topic, user_id)
+
+    valid_statuses = {choice[0] for choice in Topic.STATUS_CHOICES}
+    if new_status not in valid_statuses:
+        raise ValidationError(f"Недопустимый статус. Варианты: {', '.join(valid_statuses)}")
+
+    if new_status == "pinned" and user.role not in ("moderator", "admin"):
+        raise PermissionDenied("Закреплять темы могут только модераторы и администраторы.")
+
+    topic.status = new_status
+    topic.save(update_fields=["status"])
+
+    return {
+        "id": topic.id,
+        "status": topic.status,
+    }
+
+def delete_topic(topic_id: int, user_id: int) -> bool:
+    """
+    Удаляет тему из базы данных (доступно автору или модератору/админу).
+    """
+    topic = Topic.objects.filter(id=topic_id).first()
+    if not topic:
+        raise ValidationError("Тема не найдена.")
+
+    _check_topic_edit_permission(topic, user_id)
+    topic.delete()
+    return True
+
+def create_category(user_id: int, title: str) -> dict:
+    """
+    Создаёт новую категорию (доступно только модераторам и администраторам).
+    """
+    user = User.objects.filter(id=user_id).first()
+    if not user or user.role not in ("moderator", "admin"):
+        raise PermissionDenied("Создавать категории могут только модераторы и администраторы.")
+
+    if not title or not title.strip():
+        raise ValidationError("Название категории не может быть пустым.")
+
+    clean_title = title.strip()
+    if Category.objects.filter(title__iexact=clean_title).exists():
+        raise ValidationError("Такая категория уже существует.")
+
+    category = Category.objects.create(title=clean_title)
+
+
+    return {
+        "id":category.id,
+        "title": category.title
+    }
+
+def delete_category(user_id: int, category_id: int) -> bool:
+    """
+    Удаляет категорию из базы данных (доступно только модераторам и администраторам).
+    """
+    user = User.objects.filter(id=user_id).first()
+    if not user or user.role not in ("moderator", "admin"):
+        raise PermissionDenied("Удалять категории могут только модераторы и администраторы.")
+
+    category = Category.objects.filter(id=category_id).first()
+    if not category:
+        raise ValidationError("Категория не найдена.")
+
+    category.delete()
     return True
