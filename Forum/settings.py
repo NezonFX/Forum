@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'main',
     'registr',
+    'personal_messages',
 ]
 
 AUTH_USER_MODEL = 'main.User'
