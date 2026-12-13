@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация - THE PLAZA // ZINE</title>
+    <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
+</head>
+<body>
+
+    <div class="box">
+        <div class="zine-header">THE PLAZA // ZINE — ISSUE 01</div>
+        <h2>Регистрация</h2>
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {{ form.non_field_errors }}
+
+            <div class="field">
+                <label for="{{ form.username.id_for_label }}">Логин:</label>
+                {{ form.username }}
+                {{ form.username.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.email.id_for_label }}">Email:</label>
+                {{ form.email }}
+                {{ form.email.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.profile_photo_path.id_for_label }}">Аватарка:</label>
+                {{ form.profile_photo_path }}
+                {{ form.profile_photo_path.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.password1.id_for_label }}">Пароль:</label>
+                {{ form.password1 }}
+                {{ form.password1.errors }}
+            </div>
+
+            <div class="field">
+                <label for="{{ form.password2.id_for_label }}">Повторите пароль:</label>
+                {{ form.password2 }}
+                {{ form.password2.errors }}
+            </div>
+
+            {% if form.show_password %}
+            <div class="field">
+                <label style="display: inline; text-transform: none;">
+                    {{ form.show_password }} Показать пароль
+                </label>
+            </div>
+            {% endif %}
+
+            <button type="submit" class="btn">Зарегистрироваться</button>
+        </form>
+
+        <div class="bottom-link">
+            Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a>
+        </div>
+    </div>
+
+</body>
+</html>

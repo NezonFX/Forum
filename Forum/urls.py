@@ -15,8 +15,15 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import path,include
+from main.views import topic_create, home,rate_topic,react_message
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('', home, name='home'),
+    path('topics/create/', topic_create, name='topic-create'),
+    path('rate/<int:topic_id>/', rate_topic, name='rate_topic'),
+    path('react/<int:topic_id>/', react_message, name='react_message'),
+    path('auth/', include('registr.urls')),
+    path('messages/',include('personal_messages.urls'))
 ]
