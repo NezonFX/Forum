@@ -1,8 +1,9 @@
+from datetime import  timedelta
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
-
+from django.utils import timezone
 
 class User(AbstractUser):
     ROLE_CHOICES=[
@@ -65,7 +66,7 @@ class Message(models.Model):
         related_name="messages",
         on_delete=models.CASCADE,
         verbose_name="Тема")
-    parant=models.ForeignKey(
+    parent=models.ForeignKey(
         'self',
         null=True,
         blank=True,
@@ -75,7 +76,7 @@ class Message(models.Model):
     text=models.TextField(verbose_name="Текст сообщения")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")
     is_edited=models.BooleanField(default=False, verbose_name="Редактировалось")
-    is_delited=models.BooleanField(default=False, verbose_name="Удалено")
+    is_deleted=models.BooleanField(default=False, verbose_name="Удалено")
     rating = models.FloatField(default=0)
     def __str__(self):
         return self.text[:50]
@@ -278,3 +279,19 @@ class Notification(models.Model):
     def __str__(self):
         return f"Уведомление для {self.recipient} по теме «{self.topic}»"
 
+class PasswordResetCode(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reset_codes",
+        verbose_name="Пользователь"
+    )
+    code = models.CharField(max_length=6, verbose_name="Код подтверждения")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создан")
+
+    def is_valid(self) -> bool:
+        # Код действителен 10 минут
+        return timezone.now() <= self.created_at + timedelta(minutes=10)
+
+    def __str__(self):
+        return f"Код {self.code} для {self.user.email}"
