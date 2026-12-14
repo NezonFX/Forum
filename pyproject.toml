@@ -7,10 +7,16 @@ authors = [
     { name = "Богатыренко Влад", email = "vbogatyrenko2007@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "django>=6.1.4",
+    "pillow>=13.0.0",
+]
 
 [project.scripts]
 forum = "forum:main"
+
+[tool.uv]
+package = false
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]
