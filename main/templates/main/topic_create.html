@@ -1,0 +1,99 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Создать новую тему</title>
+    <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
+    <style>
+        textarea,
+        select {
+            width: 100%;
+            padding: 10px;
+            background: #ffffff;
+            color: #111111;
+            border: 2px solid #111111;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 14px;
+        }
+
+        textarea:focus,
+        select:focus {
+            outline: none;
+            background: #fcfbf7;
+            box-shadow: 3px 3px 0px #111111;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-wrap">
+        <header class="site-header">
+            <div class="brand-group">
+                <a href="{% url 'home' %}" class="brand-title"></a>
+                <span class="version-badge"></span>
+            </div>
+
+            <nav class="header-nav">
+                <a href="{% url 'home' %}" class="nav-btn">Главная</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'chat_list' %}" class="nav-btn">Личка</a>
+                    <a href="{% url 'profile' %}" class="nav-btn nav-btn-accent">Профиль</a>
+                {% else %}
+                    <a href="{% url 'login' %}" class="nav-btn">Вход</a>
+                    <a href="{% url 'register' %}" class="nav-btn">Регистрация</a>
+                {% endif %}
+            </nav>
+        </header>
+
+        <div class="box box-wide">
+            <span class="zine-tag">НОВЫЙ ПОСТ</span>
+            <h2>Создать новую тему</h2>
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                {{ form.non_field_errors }}
+
+                <div class="field">
+                    <label for="{{ form.title.id_for_label }}">Заголовок:</label>
+                    {{ form.title }}
+                    {{ form.title.errors }}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.description.id_for_label }}">Описание:</label>
+                    {{ form.description }}
+                    {{ form.description.errors }}
+                </div>
+
+                <div class="field">
+                    <label for="{{ form.categories.id_for_label }}">Категории:</label>
+                    {{ form.categories }}
+                    {{ form.categories.errors }}
+                </div>
+
+                {% for field in form %}
+                    {% if field.name not in 'title,description,categories' %}
+                        <div class="field">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}:</label>
+                            {{ field }}
+                            {{ field.errors }}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+
+                <button type="submit">Опубликовать</button>
+            </form>
+
+            <div class="bottom-link">
+                <a href="{% url 'home' %}">&larr; На главную</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

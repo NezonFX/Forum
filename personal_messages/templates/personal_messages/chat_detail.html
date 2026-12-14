@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат с {{ companion.username }}</title>
+    <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
+    <link rel="stylesheet" href="{% static 'personal_messages/personal_messages.css' %}">
+</head>
+<body>
+    <div class="page-wrap">
+        <header class="site-header">
+            <div class="brand-group">
+                <a href="{% url 'home' %}" class="brand-title"></a>
+                <span class="version-badge"></span>
+            </div>
+
+            <nav class="header-nav">
+                <a href="{% url 'home' %}" class="nav-btn">Главная</a>
+                <a href="{% url 'profile' %}" class="nav-btn">Профиль</a>
+            </nav>
+        </header>
+
+        <div class="chat-window">
+            <div class="chat-window-header">
+                <a href="{% url 'chat_list' %}" class="nav-btn">&larr; Все чаты</a>
+                <span class="chat-companion">@{{ companion.username }}</span>
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+                {% for msg in messages %}
+                    <div class="message {% if msg.sender == user %}my-message{% else %}their-message{% endif %}">
+                        <span class="message-sender">
+                            {% if msg.sender == user %}Вы{% else %}@{{ msg.sender.username }}{% endif %}
+                        </span>
+                        <div class="message-text">{{ msg.text }}</div>
+                        <span class="message-time">{{ msg.created_at|date:"H:i" }}</span>
+                    </div>
+                {% empty %}
+                    <p class="chat-empty">Сообщений пока нет. Напишите первым!</p>
+                {% endfor %}
+            </div>
+
+            <form method="post" class="chat-input-area">
+                {% csrf_token %}
+                <input type="text" name="text" placeholder="Введите сообщение..." required autocomplete="off">
+                <button type="submit">Отправить</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const box = document.getElementById("chat-messages");
+        if (box) {
+            box.scrollTop = box.scrollHeight;
+        }
+    </script>
+</body>
+</html>

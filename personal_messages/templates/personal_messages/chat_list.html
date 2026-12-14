@@ -1,0 +1,58 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои чаты</title>
+    <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
+    <link rel="stylesheet" href="{% static 'personal_messages/personal_messages.css' %}">
+</head>
+<body>
+    <div class="page-wrap">
+        <header class="site-header">
+            <div class="brand-group">
+                <a href="{% url 'home' %}" class="brand-title"></a>
+                <span class="version-badge"></span>
+            </div>
+
+            <nav class="header-nav">
+                <a href="{% url 'home' %}" class="nav-btn">Главная</a>
+                <a href="{% url 'profile' %}" class="nav-btn">Профиль</a>
+            </nav>
+        </header>
+
+        <div class="chat-list-container">
+            <div class="chat-list-header">
+                <div>
+                    <span class="zine-tag">ДИАЛОГИ</span>
+                    <h2>Мои чаты</h2>
+                </div>
+                <a href="{% url 'home' %}" class="nav-btn">&larr; На главную</a>
+            </div>
+
+            <div class="chat-items">
+                {% for item in chats %}
+                    <div class="chat-item">
+                        <div class="chat-item-info">
+                            <span class="chat-item-name">@{{ item.companion.username }}</span>
+                            <span class="chat-item-last-msg">
+                                {% if item.last_message %}
+                                    {{ item.last_message.text|truncatechars:50 }}
+                                {% else %}
+                                    Нет сообщений
+                                {% endif %}
+                            </span>
+                        </div>
+                        <a href="{% url 'chat_detail' item.chat.id %}" class="btn chat-open-btn">Открыть</a>
+                    </div>
+                {% empty %}
+                    <p class="chat-list-empty">
+                        У вас пока нет сообщений. Найдите собеседника на <a href="{% url 'home' %}">главной</a>.
+                    </p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>
