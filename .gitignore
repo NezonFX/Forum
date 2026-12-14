@@ -18,3 +18,5 @@ EOF
 
 *.sql
 *sqlite3
+
+media/

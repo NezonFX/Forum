@@ -3,65 +3,104 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Регистрация - THE PLAZA // ZINE</title>
+    <title>Регистрация</title>
     <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
 </head>
 <body>
-
-    <div class="box">
-        <div class="zine-header">THE PLAZA // ZINE — ISSUE 01</div>
-        <h2>Регистрация</h2>
-
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            
-            {{ form.non_field_errors }}
-
-            <div class="field">
-                <label for="{{ form.username.id_for_label }}">Логин:</label>
-                {{ form.username }}
-                {{ form.username.errors }}
+    <div class="page-wrap">
+        <header class="site-header">
+            <div class="brand-group">
+                <a href="{% url 'home' %}" class="brand-title"></a>
+                <span class="version-badge"></span>
             </div>
 
-            <div class="field">
-                <label for="{{ form.email.id_for_label }}">Email:</label>
-                {{ form.email }}
-                {{ form.email.errors }}
-            </div>
+            <nav class="header-nav">
+                <a href="{% url 'home' %}" class="nav-btn">Главная</a>
+                <a href="{% url 'login' %}" class="nav-btn">Вход</a>
+                <a href="{% url 'register' %}" class="nav-btn nav-btn-accent">Регистрация</a>
+            </nav>
+        </header>
 
-            <div class="field">
-                <label for="{{ form.profile_photo_path.id_for_label }}">Аватарка:</label>
-                {{ form.profile_photo_path }}
-                {{ form.profile_photo_path.errors }}
-            </div>
+        <div class="box">
+            <span class="zine-tag">НОВЫЙ АККАУНТ</span>
+            <h2>Регистрация</h2>
 
-            <div class="field">
-                <label for="{{ form.password1.id_for_label }}">Пароль:</label>
-                {{ form.password1 }}
-                {{ form.password1.errors }}
-            </div>
-
-            <div class="field">
-                <label for="{{ form.password2.id_for_label }}">Повторите пароль:</label>
-                {{ form.password2 }}
-                {{ form.password2.errors }}
-            </div>
-
-            {% if form.show_password %}
-            <div class="field">
-                <label style="display: inline; text-transform: none;">
-                    {{ form.show_password }} Показать пароль
-                </label>
-            </div>
+            {% if messages %}
+                {% for message in messages %}
+                    <p class="msg">{{ message }}</p>
+                {% endfor %}
             {% endif %}
 
-            <button type="submit" class="btn">Зарегистрироваться</button>
-        </form>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
 
-        <div class="bottom-link">
-            Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a>
+                {{ form.non_field_errors }}
+
+                <div class="field">
+                    <label>Логин:</label>
+                    {{ form.username }}
+                    {{ form.username.errors }}
+                </div>
+
+                <div class="field">
+                    <label>Email:</label>
+                    {{ form.email }}
+                    {{ form.email.errors }}
+                </div>
+
+                <div class="field">
+                    <label>Аватарка:</label>
+                    {{ form.profile_photo_path }}
+                    {{ form.profile_photo_path.errors }}
+                </div>
+
+                <div class="field">
+                    <label>Пароль:</label>
+                    {{ form.password1 }}
+                    {{ form.password1.errors }}
+                </div>
+
+                <div class="field">
+                    <label>Повторите пароль:</label>
+                    {{ form.password2 }}
+                    {{ form.password2.errors }}
+                </div>
+
+                <div class="field show-pass">
+                    <label class="check-label">
+                        <input type="checkbox" id="toggle-password">
+                        <span>Показать пароль</span>
+                    </label>
+                </div>
+
+                <div class="field show-pass">
+                    <label class="check-label">
+                        {{ form.remember_me }}
+                        <span>Запомнить меня на 30 дней</span>
+                    </label>
+                    {{ form.remember_me.errors }}
+                </div>
+
+                <button type="submit">Зарегистрироваться</button>
+            </form>
+
+            <p class="bottom-link">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
         </div>
     </div>
 
+    <script>
+        const togglePass = document.getElementById("toggle-password");
+        togglePass.addEventListener("change", function () {
+            const passInputs = document.querySelectorAll('input[type="password"], input[data-pass="1"]');
+            passInputs.forEach(function (input) {
+                if (togglePass.checked) {
+                    input.dataset.pass = "1";
+                    input.type = "text";
+                } else {
+                    input.type = "password";
+                }
+            });
+        });
+    </script>
 </body>
 </html>

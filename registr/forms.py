@@ -8,10 +8,15 @@ class RegisterForm(UserCreationForm):
         required=True,
         widget=forms.EmailInput(attrs={"placeholder": "Введите email"})
     )
+    remember_me = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Запомнить меня на 30 дней"
+    )
 
     class Meta:
         model = User
-        fields = ["username", "email", "profile_photo_path"]
+        fields = ["username", "email", "profile_photo_path", "remember_me"]
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
@@ -33,4 +38,9 @@ class LoginForm(AuthenticationForm):
     )
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"placeholder": "Пароль"})
+    )
+    remember_me = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Запомнить меня на 30 дней"
     )
