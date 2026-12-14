@@ -3,43 +3,55 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Личные сообщения - THE PLAZA // ZINE</title>
-    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet" />
-    <!-- Подключаем глобальные стили и стили ЛС -->
-    <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои чаты</title>
+    <link rel="stylesheet" href="{% static 'registr/auth.css' %}">
     <link rel="stylesheet" href="{% static 'personal_messages/personal_messages.css' %}">
 </head>
 <body>
-    <div class="container">
-        <header class="topbar">
-            <a href="{% url 'home' %}" class="brand">THE PLAZA // ZINE</a>
-            <a href="{% url 'home' %}" class="btn">← На главную</a>
+    <div class="page-wrap">
+        <header class="site-header">
+            <div class="brand-group">
+                <a href="{% url 'home' %}" class="brand-title"></a>
+                <span class="version-badge"></span>
+            </div>
+
+            <nav class="header-nav">
+                <a href="{% url 'home' %}" class="nav-btn">Главная</a>
+                <a href="{% url 'profile' %}" class="nav-btn">Профиль</a>
+            </nav>
         </header>
 
         <div class="chat-list-container">
             <div class="chat-list-header">
-                <h2 class="section-title" style="margin: 0; border: none;">Мои чаты</h2>
+                <div>
+                    <span class="zine-tag">ДИАЛОГИ</span>
+                    <h2>Мои чаты</h2>
+                </div>
+                <a href="{% url 'home' %}" class="nav-btn">&larr; На главную</a>
             </div>
 
-            {% for item in chats %}
-                <div class="chat-item">
-                    <div class="chat-item-info">
-                        <span class="chat-item-name">@{{ item.companion.username }}</span>
-                        <span class="chat-item-last-msg">
-                            {% if item.last_message %}
-                                {{ item.last_message.text|truncatechars:50 }}
-                            {% else %}
-                                Нет сообщений
-                            {% endif %}
-                        </span>
+            <div class="chat-items">
+                {% for item in chats %}
+                    <div class="chat-item">
+                        <div class="chat-item-info">
+                            <span class="chat-item-name">@{{ item.companion.username }}</span>
+                            <span class="chat-item-last-msg">
+                                {% if item.last_message %}
+                                    {{ item.last_message.text|truncatechars:50 }}
+                                {% else %}
+                                    Нет сообщений
+                                {% endif %}
+                            </span>
+                        </div>
+                        <a href="{% url 'chat_detail' item.chat.id %}" class="btn chat-open-btn">Открыть</a>
                     </div>
-                    <a href="{% url 'chat_detail' item.chat.id %}" class="btn btn-primary btn-sm">Открыть</a>
-                </div>
-            {% empty %}
-                <p class="post-time" style="text-align: center; padding: 20px;">
-                    У вас пока нет сообщений. Найдите собеседника на <a href="{% url 'home' %}" style="text-decoration: underline;">главной</a>.
-                </p>
-            {% endfor %}
+                {% empty %}
+                    <p class="chat-list-empty">
+                        У вас пока нет сообщений. Найдите собеседника на <a href="{% url 'home' %}">главной</a>.
+                    </p>
+                {% endfor %}
+            </div>
         </div>
     </div>
 </body>
