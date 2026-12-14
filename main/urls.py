@@ -1,11 +1,11 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 
 urlpatterns = [
-    path("register/", views.register_view, name="register"),
-    path("login/", views.login_view, name="login"),
-    path("logout/", views.logout_view, name="logout"),
-    path("profile/", views.profile_view, name="profile"),
-    path("message/", views.messages_view, name="messages"),
-    path("", views.home_view, name="home")
+    path("topic/create/", views.topic_create, name="topic-create"),
+    path("rate/<int:topic_id>/", views.rate_topic, name="rate-topic"),
+    path("react/<int:topic_id>/", views.react_message, name="react-message"),
+    path("message/", RedirectView.as_view(pattern_name="chat_list", permanent=False)),
+    path("", views.home_view, name="home"),
 ]

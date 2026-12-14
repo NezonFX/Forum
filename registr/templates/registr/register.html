@@ -73,6 +73,14 @@
                     </label>
                 </div>
 
+                <div class="field show-pass">
+                    <label class="check-label">
+                        {{ form.remember_me }}
+                        <span>Запомнить меня на 30 дней</span>
+                    </label>
+                    {{ form.remember_me.errors }}
+                </div>
+
                 <button type="submit">Зарегистрироваться</button>
             </form>
 

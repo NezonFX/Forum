@@ -15,10 +15,13 @@ def register_view(request):
         if form.is_valid():
             user = form.save()
             login(request, user)
+            if form.cleaned_data.get("remember_me"):
+                request.session.set_expiry(60 * 60 * 24 * 30)
+            else:
+                request.session.set_expiry(0)
             messages.success(request, "Регистрация прошла успешно!")
             return redirect("profile")
-        else:
-            messages.error(request, "Проверьте ошибки в форме")
+        messages.error(request, "Проверьте ошибки в форме")
     else:
         form = RegisterForm()
 
@@ -39,8 +42,7 @@ def login_view(request):
             else:
                 request.session.set_expiry(0)
             return redirect("profile")
-        else:
-            messages.error(request, "Неверный логин или пароль")
+        messages.error(request, "Неверный логин или пароль")
     else:
         form = LoginForm(request)
 
@@ -63,8 +65,3 @@ def profile_view(request):
         return redirect("profile")
 
     return render(request, "registr/profile.html")
-
-
-@login_required(login_url="login")
-def messages_view(request):
-    return render(request, "main/messages.html")

@@ -1,87 +1,23 @@
 import json
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model, login, logout
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count, OuterRef, Subquery
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import LoginForm, RegisterForm, TopicForm
-from .models import Message, Topic, TopicReaction
+from .forms import TopicForm
+from .models import Topic, TopicReaction
 
 User = get_user_model()
-
-
-def register_view(request):
-    if request.user.is_authenticated:
-        return redirect("profile")
-
-    if request.method == "POST":
-        form = RegisterForm(request.POST, request.FILES)
-        if form.is_valid():
-            user = form.save()
-            login(request, user)
-            messages.success(request, "Регистрация прошла успешно!")
-            return redirect("profile")
-        else:
-            messages.error(request, "Проверьте ошибки в форме")
-    else:
-        form = RegisterForm()
-
-    return render(request, "main/register.html", {"form": form})
-
-
-def login_view(request):
-    if request.user.is_authenticated:
-        return redirect("profile")
-
-    if request.method == "POST":
-        form = LoginForm(request, data=request.POST)
-        if form.is_valid():
-            user = form.get_user()
-            login(request, user)
-            if form.cleaned_data.get("remember_me"):
-                request.session.set_expiry(60 * 60 * 24 * 30)
-            else:
-                request.session.set_expiry(0)
-            return redirect("profile")
-        else:
-            messages.error(request, "Неверный логин или пароль")
-    else:
-        form = LoginForm(request)
-
-    return render(request, "main/login.html", {"form": form})
-
-
-def logout_view(request):
-    logout(request)
-    return redirect("login")
-
-
-@login_required(login_url="login")
-def profile_view(request):
-    if request.method == "POST":
-        photo = request.FILES.get("profile_photo_path")
-        if photo:
-            request.user.profile_photo_path = photo
-            request.user.save()
-            messages.success(request, "Фото профиля обновлено")
-        return redirect("profile")
-
-    return render(request, "main/profile.html")
-
-
-@login_required(login_url="login")
-def messages_view(request):
-    return render(request, "main/messages.html")
 
 
 @login_required
 def topic_create(request):
     if request.method == "POST":
-        form = TopicForm(request.POST)
+        form = TopicForm(request.POST, request.FILES)
         if form.is_valid():
             topic = form.save(commit=False)
             topic.creator = request.user
@@ -122,11 +58,15 @@ def home(request):
     if request.user.is_authenticated:
         all_users = all_users.exclude(id=request.user.id)
 
-    return render(request, "main/home.html", {
-        "topics": topics,
-        "all_users": all_users,
-        "sort": sort,
-    })
+    return render(
+        request,
+        "main/home.html",
+        {
+            "topics": topics,
+            "all_users": all_users,
+            "sort": sort,
+        },
+    )
 
 
 home_view = home

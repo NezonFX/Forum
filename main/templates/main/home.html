@@ -3,9 +3,10 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title></title>
-    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE PLAZA // ZINE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
     <div class="container">
@@ -33,16 +34,19 @@
                 <div class="panel-block">
                     <h2 class="widget-title">Панель управления</h2>
                     {% if user.is_authenticated %}
-                        <div class="post-time">Аккаунт: <a href="{% url 'profile' %}"><strong>@{{ user.username }}</strong></a></div>
-                        <div class="nav-actions meta-note">
+                        <div class="post-time">
+                            Аккаунт: <a href="{% url 'profile' %}"><strong>@{{ user.username }}</strong></a>
+                        </div>
+                        <div class="panel-actions">
                             <a href="{% url 'topic-create' %}" class="btn btn-primary btn-sm">+ Пост</a>
                             <a href="{% url 'chat_list' %}" class="btn btn-sm">Личка</a>
-                            <a href="{% url 'profile' %}" class="btn btn-sm">Профиль</a>
+                            <a href="{% url 'profile' %}" class="btn btn-sm btn-wide">Профиль</a>
                         </div>
                     {% else %}
                         <div class="post-time">Войди, чтобы писать посты.</div>
                     {% endif %}
                 </div>
+
                 <div class="panel-block">
                     <h2 class="widget-title">Темы</h2>
                     {% for topic in topics|slice:":3" %}
@@ -54,6 +58,7 @@
                     {% endfor %}
                 </div>
             </aside>
+
             <main class="feed-wrapper">
                 <div class="section-header">
                     <h1 class="section-title">Лента</h1>
@@ -70,11 +75,19 @@
                             <div>
                                 <div class="card-top">
                                     <div class="author-row">
-                                        <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
-                                        <div>
-                                            <a href="{% url 'start_chat' topic.creator.id %}" class="author-name">@{{ topic.creator.username }}</a>
-                                            <span class="post-time">{{ topic.created_at|date:"d M, H:i" }}</span>
-                                        </div>
+                                        {% if topic.creator %}
+                                            <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
+                                            <div>
+                                                <a href="{% url 'start_chat' topic.creator.id %}" class="author-name">@{{ topic.creator.username }}</a>
+                                                <span class="post-time">{{ topic.created_at|date:"d M, H:i" }}</span>
+                                            </div>
+                                        {% else %}
+                                            <div class="avatar">??</div>
+                                            <div>
+                                                <span class="author-name">@deleted</span>
+                                                <span class="post-time">{{ topic.created_at|date:"d M, H:i" }}</span>
+                                            </div>
+                                        {% endif %}
                                     </div>
                                     <span class="score-badge" id="score-{{ topic.id }}">
                                         {% if topic.avg_rating %}
@@ -84,7 +97,20 @@
                                         {% endif %}
                                     </span>
                                 </div>
-                                <p class="card-excerpt">{{ topic.description }}</p>
+
+                                {% if topic.title %}
+                                    <p class="card-excerpt"><strong>{{ topic.title }}</strong></p>
+                                {% endif %}
+
+                                {% if topic.description %}
+                                    <p class="card-excerpt">{{ topic.description }}</p>
+                                {% endif %}
+
+                                {% if topic.image %}
+                                    <div class="card-image-wrap">
+                                        <img src="{{ topic.image.url }}" alt="{{ topic.title }}" class="card-image">
+                                    </div>
+                                {% endif %}
                             </div>
 
                             <div>
@@ -92,17 +118,28 @@
                                     <span class="rating-label">Оценка:</span>
                                     <div class="rating-buttons" id="rate-group-{{ topic.id }}">
                                         {% for i in "12345" %}
-                                            <button class="rate-btn {% if topic.my_score|stringformat:'s' == i %}selected{% endif %}"
-                                                    data-id="{{ topic.id }}" data-score="{{ i }}" onclick="rateTopic(this)">{{ i }}</button>
+                                            <button type="button"
+                                                    class="rate-btn {% if topic.my_score|stringformat:'s' == i %}selected{% endif %}"
+                                                    data-id="{{ topic.id }}"
+                                                    data-score="{{ i }}"
+                                                    onclick="rateTopic(this)">{{ i }}</button>
                                         {% endfor %}
                                     </div>
                                 </div>
 
                                 <div class="card-actions">
-                                    <button class="icon-btn" data-id="{{ topic.id }}" data-delta="1" onclick="reactTopic(this)">
+                                    <button type="button"
+                                            class="icon-btn"
+                                            data-id="{{ topic.id }}"
+                                            data-delta="1"
+                                            onclick="reactTopic(this)">
                                         ▲ <span id="react-{{ topic.id }}">{{ topic.replies_count|default:"0" }}</span>
                                     </button>
-                                    <button class="icon-btn" data-id="{{ topic.id }}" data-delta="-1" onclick="reactTopic(this)">▼</button>
+                                    <button type="button"
+                                            class="icon-btn"
+                                            data-id="{{ topic.id }}"
+                                            data-delta="-1"
+                                            onclick="reactTopic(this)">▼</button>
                                 </div>
                             </div>
                         </article>
@@ -111,6 +148,7 @@
                     {% endfor %}
                 </div>
             </main>
+
             <aside class="sidebar">
                 <div class="widget">
                     <h2 class="widget-title">Участники</h2>
