@@ -5,13 +5,13 @@ from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Count, Q, F, Case, When
+from django.db.models import Count, Q, F, Case, When, Avg
 from .models import *
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
 
 
-## User ----------------------------------------------------------------------------------
+## User -----------------------------------------------------------------------------------------------------------------------
 
 def register_user(username: str, email: str, password: str) -> dict:
     """
@@ -185,7 +185,7 @@ def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
     reset_obj.delete()
     return True
 
-## Topic and categories -----------------------------------------------------------------
+## Topic and categories -----------------------------------------------------------------------------------------------------
 
 def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
     """
@@ -456,7 +456,7 @@ def delete_category(user_id: int, category_id: int) -> bool:
     category.delete()
     return True
 
-## Message Attachment Notification -------------------------------------------------------
+## Message Attachment Notification ----------------------------------------------------------------------------------------
 
 def _is_image_file(file_obj) -> bool:
     """Определяет по расширению файла, является ли он изображением."""
@@ -673,3 +673,408 @@ def delete_message(message_id: int, user_id: int) -> bool:
     )
 
     return True
+
+##  Reactions Subscriptions--------------------------------------------------------------------------------------------
+
+@transaction.atomic
+def rate_topic(topic_id: int, user_id: int, value: float) -> dict:
+    """
+    Создаёт или обновляет оценку темы (от 0.0 до 5.0 с шагом 0.5)
+    и пересчитывает средний рейтинг в модели Topic.
+    """
+    valid_scores = {choice[0] for choice in TopicReaction.REACTION_CHOICES}
+    if value not in valid_scores:
+        raise ValidationError("Недопустимая оценка. Разрешены значения от 0.0 до 5.0 с шагом 0.5.")
+
+    topic = Topic.objects.filter(id=topic_id).first()
+    if not topic:
+        raise ValidationError("Тема не найдена.")
+
+    if not User.objects.filter(id=user_id).exists():
+        raise ValidationError("Пользователь не найден.")
+
+    TopicReaction.objects.update_or_create(
+        topic_id=topic_id,
+        reaction_author_id=user_id,
+        defaults={"reaction": value}
+    )
+
+    stats = TopicReaction.objects.filter(topic_id=topic_id).aggregate(
+        avg_rating=Avg("reaction"),
+        votes_count=Count("id")
+    )
+    new_rating = round(stats["avg_rating"], 2) if stats["avg_rating"] is not None else 0.0
+
+    topic.rating = new_rating
+    topic.save(update_fields=["rating"])
+
+    return {
+        "topic_id": topic.id,
+        "new_rating": new_rating,
+        "user_reaction": value,
+        "votes_count": stats["votes_count"],
+    }
+
+
+@transaction.atomic
+def rate_message(message_id: int, user_id: int, value: float) -> dict:
+    """
+    Создаёт или обновляет оценку сообщения (от 0.0 до 5.0 с шагом 0.5)
+    и пересчитывает средний рейтинг в модели Message.
+    """
+    valid_scores = {choice[0] for choice in MessageReaction.REACTION_CHOICES}
+    if value not in valid_scores:
+        raise ValidationError("Недопустимая оценка. Разрешены значения от 0.0 до 5.0 с шагом 0.5.")
+
+    message = Message.objects.filter(id=message_id).first()
+    if not message:
+        raise ValidationError("Сообщение не найдено.")
+
+    if message.is_deleted:
+        raise ValidationError("Нельзя оценивать удалённое сообщение.")
+
+    if not User.objects.filter(id=user_id).exists():
+        raise ValidationError("Пользователь не найден.")
+
+    MessageReaction.objects.update_or_create(
+        message_id=message_id,
+        reaction_author_id=user_id,
+        defaults={"reaction": value}
+    )
+
+    stats = MessageReaction.objects.filter(message_id=message_id).aggregate(
+        avg_rating=Avg("reaction"),
+        votes_count=Count("id")
+    )
+    new_rating = round(stats["avg_rating"], 2) if stats["avg_rating"] is not None else 0.0
+
+    message.rating = new_rating
+    message.save(update_fields=["rating"])
+
+    return {
+        "message_id": message.id,
+        "new_rating": new_rating,
+        "user_reaction": value,
+        "votes_count": stats["votes_count"],
+    }
+
+
+def toggle_topic_subscription(topic_id: int, user_id: int) -> dict:
+    """
+    Переключает подписку пользователя на тему:
+    если подписка есть — удаляет её, если нет — создаёт.
+    """
+    if not Topic.objects.filter(id=topic_id).exists():
+        raise ValidationError("Тема не найдена.")
+
+    if not User.objects.filter(id=user_id).exists():
+        raise ValidationError("Пользователь не найден.")
+
+    subscription = TopicSubscription.objects.filter(
+        topic_id=topic_id,
+        subscriber_id=user_id
+    ).first()
+
+    if subscription:
+        subscription.delete()
+        is_subscribed = False
+    else:
+        TopicSubscription.objects.create(
+            topic_id=topic_id,
+            subscriber_id=user_id
+        )
+        is_subscribed = True
+
+    return {
+        "topic_id": topic_id,
+        "is_subscribed": is_subscribed,
+    }
+
+
+def get_user_subscriptions(user_id: int) -> list[dict]:
+    """
+    Возвращает список тем, на которые подписан пользователь (от новых подписок к старым).
+    """
+    subscriptions = (
+        TopicSubscription.objects
+        .filter(subscriber_id=user_id)
+        .select_related("topic", "topic__creator")
+        .prefetch_related("topic__categories")
+        .order_by("-created_at")
+    )
+
+    return [
+        {
+            "subscription_id": sub.id,
+            "subscribed_at": sub.created_at.strftime("%Y-%m-%d %H:%M"),
+            "topic": {
+                "id": sub.topic.id,
+                "title": sub.topic.title,
+                "status": sub.topic.status,
+                "creator_username": (
+                    sub.topic.creator.username
+                    if sub.topic.creator
+                    else "Удалённый пользователь"
+                ),
+                "categories": [cat.title for cat in sub.topic.categories.all()],
+                "views_count": sub.topic.views_count,
+                "replies_count": sub.topic.replies_count,
+                "rating": round(sub.topic.rating, 2),
+                "created_at": sub.topic.created_at.strftime("%Y-%m-%d %H:%M"),
+            },
+        }
+        for sub in subscriptions
+    ]
+
+## Notifications ------------------------------------------------------------------------
+def get_user_notifications(user_id: int, unread_only: bool = False) -> dict:
+    """
+    Возвращает список уведомлений пользователя и общее количество непрочитанных
+    """
+    queryset = (
+        Notification.objects
+        .filter(recipient_id=user_id)
+        .select_related("topic", "message", "message__sender")
+        .order_by("-created_at")
+    )
+
+    unread_count = queryset.filter(is_read=False).count()
+
+    if unread_only:
+        queryset = queryset.filter(is_read=True)
+
+    notifications_list = [
+        {
+            "id": notif.id,
+            "topic_id": notif.topic_id,
+            "topic_title": notif.topic.title,
+            "message_id": notif.message_id,
+            "sender_username": (
+                notif.message.sender.username
+                if notif.message.sender
+                else "Удалённый пользователь"
+            ),
+            "message_preview": (
+                "Сообщение удалено"
+                if notif.message.is_deleted
+                else notif.message.text[:80]
+            ),
+            "is_read": notif.is_read,
+            "created_at": notif.created_at.strftime("%Y-%m-%d %H:%M"),
+        }
+        for notif in queryset
+    ]
+
+    return {
+        "unread_count": unread_count,
+        "notifications": notifications_list,
+    }
+
+
+def mark_notification_read(notification_id: int, user_id: int) -> bool:
+    """
+    Отмечает одно конкретное уведомление как прочитанное (с проверкой владельца).
+    """
+    updated = Notification.objects.filter(
+        id=notification_id,
+        recipient_id=user_id
+    ).update(is_read=True)
+
+    if not updated:
+        raise ValidationError("Уведомление не найдено или недоступно.")
+
+    return True
+
+
+def mark_all_notifications_read(user_id: int) -> int:
+    """
+    Отмечает все непрочитанные уведомления пользователя как прочитанные.
+    Возвращает количество обновлённых записей.
+    """
+    return Notification.objects.filter(
+        recipient_id=user_id,
+        is_read=False
+    ).update(is_read=True)
+
+
+## Personal Chats  Messages ---------------------------------------------------------------------------------
+
+def get_or_create_chat(user_a_id: int, user_b_id: int) -> dict:
+    """
+    Возвращает существующий или создаёт новый личный чат между двумя пользователями.
+    Автоматически ставит меньший ID в user1, а больший — в user2 (для CheckConstraint).
+    """
+    if user_a_id == user_b_id:
+        raise ValidationError("Нельзя создать личный чат с самим собой.")
+
+    user_a = User.objects.filter(id=user_a_id).first()
+    user_b = User.objects.filter(id=user_b_id).first()
+
+    if not user_a or not user_b:
+        raise ValidationError("Один из пользователей не найден.")
+
+
+    user1, user2 = (user_a, user_b) if user_a.id < user_b.id else (user_b, user_a)
+    companion = user_b
+
+    chat, _ = Chat.objects.get_or_create(user1=user1, user2=user2)
+
+    return {
+        "chat_id": chat.id,
+        "companion_id": companion.id,
+        "companion_username": companion.username,
+        "companion_avatar": (
+            companion.profile_photo_path.url
+            if companion.profile_photo_path
+            else None
+        ),
+    }
+
+
+def get_user_chats(user_id: int) -> list[dict]:
+    """
+    Возвращает список всех диалогов пользователя с информацией о собеседнике,
+    последнем сообщении и количестве непрочитанных входящих сообщений.
+    """
+    chats = (
+        Chat.objects
+        .filter(Q(user1_id=user_id) | Q(user2_id=user_id))
+        .select_related("user1", "user2")
+        .prefetch_related("messages")
+        .annotate(
+            unread_count=Count(
+                "messages",
+                filter=Q(messages__is_read=False) & ~Q(messages__sender_id=user_id)
+            )
+        )
+        .order_by("-id")
+    )
+
+    result = []
+    for chat in chats:
+        companion = chat.user2 if chat.user1_id == user_id else chat.user1
+        all_msgs = list(chat.messages.all())
+        last_msg = all_msgs[-1] if all_msgs else None
+
+        result.append({
+            "chat_id": chat.id,
+            "companion_id": companion.id,
+            "companion_username": companion.username,
+            "companion_avatar": (
+                companion.profile_photo_path.url
+                if companion.profile_photo_path
+                else None
+            ),
+            "unread_count": chat.unread_count,
+            "last_message": {
+                "text": last_msg.text[:60],
+                "sender_id": last_msg.sender_id,
+                "created_at": last_msg.created_at.strftime("%Y-%m-%d %H:%M"),
+            } if last_msg else None,
+        })
+
+    result.sort(
+        key=lambda x: x["last_message"]["created_at"] if x["last_message"] else "",
+        reverse=True
+    )
+    return result
+
+
+@transaction.atomic
+def get_chat_messages(chat_id: int, user_id: int) -> list[dict]:
+    """
+    Возвращает историю сообщений в личном чате и автоматически помечает
+    все входящие сообщения собеседника как прочитанные (is_read=True).
+    """
+    chat = Chat.objects.filter(id=chat_id).first()
+    if not chat:
+        raise ValidationError("Чат не найден.")
+
+    if user_id not in (chat.user1_id, chat.user2_id):
+        raise PermissionDenied("У вас нет доступа к этому чату.")
+
+    PersonalMessage.objects.filter(
+        chat_id=chat_id,
+        is_read=False
+    ).exclude(sender_id=user_id).update(is_read=True)
+
+    messages = (
+        PersonalMessage.objects
+        .filter(chat_id=chat_id)
+        .select_related("sender")
+        .prefetch_related("attachments")
+        .order_by("created_at")
+    )
+
+    return [
+        {
+            "id": msg.id,
+            "text": msg.text,
+            "sender_id": msg.sender_id,
+            "sender_username": msg.sender.username,
+            "is_read": msg.is_read,
+            "attachments": [
+                {
+                    "id": att.id,
+                    "url": att.file.url,
+                    "is_image": att.is_image,
+                }
+                for att in msg.attachments.all()
+            ],
+            "created_at": msg.created_at.strftime("%Y-%m-%d %H:%M"),
+        }
+        for msg in messages
+    ]
+
+
+@transaction.atomic
+def send_personal_message(
+    chat_id: int,
+    sender_id: int,
+    text: str,
+    files: list = None
+) -> dict:
+    """
+    Отправляет личное сообщение в чат (опционально с прикреплёнными файлами).
+    """
+    chat = Chat.objects.filter(id=chat_id).first()
+    if not chat:
+        raise ValidationError("Чат не найден.")
+
+    if sender_id not in (chat.user1_id, chat.user2_id):
+        raise PermissionDenied("Вы не являетесь участником этого чата.")
+
+    if (not text or not text.strip()) and not files:
+        raise ValidationError("Сообщение не может быть пустым без прикреплённых файлов.")
+
+    sender = User.objects.get(id=sender_id)
+
+    msg = PersonalMessage.objects.create(
+        chat=chat,
+        sender=sender,
+        text=text.strip() if text else ""
+    )
+
+    attachments_data = []
+    if files:
+        for f in files:
+            att = Attachment.objects.create(
+                personal_message=msg,
+                file=f,
+                is_image=_is_image_file(f)
+            )
+            attachments_data.append({
+                "id": att.id,
+                "url": att.file.url,
+                "is_image": att.is_image,
+            })
+
+    return {
+        "id": msg.id,
+        "text": msg.text,
+        "sender_id": sender.id,
+        "sender_username": sender.username,
+        "is_read": msg.is_read,
+        "attachments": attachments_data,
+        "created_at": msg.created_at.strftime("%Y-%m-%d %H:%M"),
+    }
