@@ -1,11 +1,12 @@
 import os
 import random
-
+from datetime import datetime, timezone as dt_timezone
+from django.db.models import Count, Q, F, Case, When, Avg, Prefetch
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Count, Q, F, Case, When, Avg
 from .models import *
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
@@ -368,7 +369,7 @@ def update_topic(
 
     topic.save()
 
-    if category_ids:
+    if category_ids is not None:
         valid_categories=Category.objects.filter(id__in=category_ids)
         topic.categories.set(valid_categories)
 
@@ -466,7 +467,7 @@ def _is_image_file(file_obj) -> bool:
 def get_topic_messages(topic_id: int, current_user_id: int = None) -> list[dict]:
     """
     Возвращает список всех сообщений в теме с вложениями и оценкой текущего пользователя.
-    Для удалённых сообщений (is_delited=True) скрывает реальный текст и файлы.
+    Для удалённых сообщений (is_deleted=True) скрывает реальный текст и файлы.
     """
     messages = (
         Message.objects
@@ -559,7 +560,7 @@ def create_message(
         topic=topic,
         sender=sender,
         text=text.strip() if text else "",
-        parant=parent_msg
+        parent=parent_msg
     )
 
     attachments_data = []
@@ -598,9 +599,9 @@ def create_message(
         "sender_username": sender.username,
         "sender_avatar": sender.profile_photo_path.url if sender.profile_photo_path else None,
         "sender_role": sender.role,
-        "parant_id": message.parant_id,
+        "parent_id": message.parent_id,
         "is_edited": message.is_edited,
-        "is_delited": message.is_delited,
+        "is_deleted": message.is_deleted,
         "rating": 0.0,
         "user_reaction": None,
         "attachments": attachments_data,
@@ -616,7 +617,7 @@ def update_message(message_id: int, user_id: int, new_text: str) -> dict:
     if not message:
         raise ValidationError("Сообщение не найдено.")
 
-    if message.is_delited:
+    if message.is_deleted:
         raise ValidationError("Нельзя редактировать удалённое сообщение.")
 
     if message.topic.status == "closed":
@@ -642,7 +643,7 @@ def update_message(message_id: int, user_id: int, new_text: str) -> dict:
 @transaction.atomic
 def delete_message(message_id: int, user_id: int) -> bool:
     """
-    Мягкое удаление сообщения: ставит is_delited=True и уменьшает replies_count темы.
+    Мягкое удаление сообщения: ставит is_deleted=True и уменьшает replies_count темы.
     Доступно автору сообщения, модератору или администратору.
     """
     message = Message.objects.filter(id=message_id).first()
@@ -663,7 +664,7 @@ def delete_message(message_id: int, user_id: int) -> bool:
         raise PermissionDenied("У вас нет прав для удаления этого сообщения.")
 
     message.is_deleted = True
-    message.save(update_fields=["is_delited"])
+    message.save(update_fields=["is_deleted"])
 
     Topic.objects.filter(id=message.topic_id).update(
         replies_count=Case(
@@ -841,7 +842,7 @@ def get_user_notifications(user_id: int, unread_only: bool = False) -> dict:
     unread_count = queryset.filter(is_read=False).count()
 
     if unread_only:
-        queryset = queryset.filter(is_read=True)
+        queryset = queryset.filter(is_read=False)
 
     notifications_list = [
         {
@@ -940,7 +941,9 @@ def get_user_chats(user_id: int) -> list[dict]:
         Chat.objects
         .filter(Q(user1_id=user_id) | Q(user2_id=user_id))
         .select_related("user1", "user2")
-        .prefetch_related("messages")
+        .prefetch_related(
+            Prefetch("messages", queryset=PersonalMessage.objects.order_by("created_at"))
+        )
         .annotate(
             unread_count=Count(
                 "messages",
@@ -949,7 +952,7 @@ def get_user_chats(user_id: int) -> list[dict]:
         )
         .order_by("-id")
     )
-
+    min_dt = datetime.min.replace(tzinfo=dt_timezone.utc)
     result = []
     for chat in chats:
         companion = chat.user2 if chat.user1_id == user_id else chat.user1
@@ -957,6 +960,7 @@ def get_user_chats(user_id: int) -> list[dict]:
         last_msg = all_msgs[-1] if all_msgs else None
 
         result.append({
+            "_sort_dt": last_msg.created_at if last_msg else min_dt,
             "chat_id": chat.id,
             "companion_id": companion.id,
             "companion_username": companion.username,
@@ -973,10 +977,10 @@ def get_user_chats(user_id: int) -> list[dict]:
             } if last_msg else None,
         })
 
-    result.sort(
-        key=lambda x: x["last_message"]["created_at"] if x["last_message"] else "",
-        reverse=True
-    )
+    result.sort(key=lambda x: x["_sort_dt"], reverse=True)
+
+    for item in result:
+        del item["_sort_dt"]
     return result
 
 
