@@ -23,6 +23,7 @@ from main.views import home, rate_topic, react_message, topic_create
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('accounts/', include('allauth.urls')),
     path('', home, name='home'),
     path('', include('main.urls')),
     path('', include('registr.urls')),
