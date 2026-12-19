@@ -1,12 +1,12 @@
 import os
 import random
-
+from datetime import datetime, timezone as dt_timezone
+from django.db.models import Count, Q, F, Case, When, Avg, Prefetch
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Count, Q, F, Case, When, Avg
 from .models import *
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
@@ -374,8 +374,8 @@ def update_topic(
 
     topic.save()
 
-    if category_ids:
-        valid_categories = Category.objects.filter(id__in=category_ids)
+    if category_ids is not None:
+        valid_categories=Category.objects.filter(id__in=category_ids)
         topic.categories.set(valid_categories)
 
     return {
@@ -959,7 +959,9 @@ def get_user_chats(user_id: int) -> list[dict]:
         Chat.objects
         .filter(Q(user1_id=user_id) | Q(user2_id=user_id))
         .select_related("user1", "user2")
-        .prefetch_related("messages")
+        .prefetch_related(
+            Prefetch("messages", queryset=PersonalMessage.objects.order_by("created_at"))
+        )
         .annotate(
             unread_count=Count(
                 "messages",
@@ -968,7 +970,7 @@ def get_user_chats(user_id: int) -> list[dict]:
         )
         .order_by("-id")
     )
-
+    min_dt = datetime.min.replace(tzinfo=dt_timezone.utc)
     result = []
     for chat in chats:
         companion = chat.user2 if chat.user1_id == user_id else chat.user1
@@ -976,6 +978,7 @@ def get_user_chats(user_id: int) -> list[dict]:
         last_msg = all_msgs[-1] if all_msgs else None
 
         result.append({
+            "_sort_dt": last_msg.created_at if last_msg else min_dt,
             "chat_id": chat.id,
             "companion_id": companion.id,
             "companion_username": companion.username,
@@ -992,10 +995,10 @@ def get_user_chats(user_id: int) -> list[dict]:
             } if last_msg else None,
         })
 
-    result.sort(
-        key=lambda x: x["last_message"]["created_at"] if x["last_message"] else "",
-        reverse=True
-    )
+    result.sort(key=lambda x: x["_sort_dt"], reverse=True)
+
+    for item in result:
+        del item["_sort_dt"]
     return result
 
 
