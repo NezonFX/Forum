@@ -140,6 +140,7 @@
                                             data-id="{{ topic.id }}"
                                             data-delta="-1"
                                             onclick="reactTopic(this)">▼</button>
+                                    <a href="/topic/{{ topic.id }}/" class="icon-btn">💬 {{ topic.replies_count|default:"0" }}</a>
                                 </div>
                             </div>
                         </article>
