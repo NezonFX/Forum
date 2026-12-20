@@ -15,10 +15,7 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
 ## User -----------------------------------------------------------------------------------------------------------------------
 
 def register_user(username: str, email: str, password: str) -> dict:
-    """
-       Регистрирует нового пользователя с хэшированием пароля.
-       Выбрасывает ValidationError, если username или email уже заняты.
-       """
+
     if User.objects.filter(username=username).exists():
         raise ValidationError("Пользователь с таким именем уже существует.")
 
@@ -40,9 +37,7 @@ def register_user(username: str, email: str, password: str) -> dict:
 
 
 def authenticate_user(username: str, password: str) -> dict | None:
-    """
-    Проверяет логин и пароль. Возвращает словарь с базовыми данными или None.
-    """
+
     user =authenticate(username=username,password=password)
 
     if not user:
@@ -57,9 +52,7 @@ def authenticate_user(username: str, password: str) -> dict | None:
 
 
 def update_user_profile(user_id, email=None, avatar_file=None):
-    """
-    Обновляет email и/или аватар пользователя, возвращая актуальный профиль.
-    """
+
     user = User.objects.filter(id=user_id).first()
 
     if not user:
@@ -79,9 +72,7 @@ def update_user_profile(user_id, email=None, avatar_file=None):
     return get_user_profile(user_id)
 
 def change_user_role(admin_id:int, target_user_id:int, new_role):
-    """
-    Меняет роль пользователя. Доступно только администраторам (role == 'admin').
-    """
+
     admin = User.objects.filter(id=admin_id).first()
     if not admin or admin.role != "admin":
         raise PermissionDenied("Недостаточно прав для изменения ролей.")
@@ -104,10 +95,7 @@ def change_user_role(admin_id:int, target_user_id:int, new_role):
     }
 
 def get_user_profile(user_id: int) -> dict | None:
-    """
-    Возвращает словарь с данными профиля пользователя и его статистикой.
-    Если пользователь не найден, возвращает None.
-    """
+
     user = (
         User.objects
         .filter(id=user_id)
@@ -139,10 +127,7 @@ def get_user_profile(user_id: int) -> dict | None:
     }
 
 def request_password_reset(email: str) -> bool:
-    """
-    Генерирует 6-значный код и отправляет его на почту пользователя.
-    Всегда возвращает True, чтобы нельзя было проверить существование email в базе.
-    """
+
     user = User.objects.filter(email=email).first()
     if not user:
         return True
@@ -162,9 +147,7 @@ def request_password_reset(email: str) -> bool:
     return True
 
 def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
-    """
-    Проверяет код и устанавливает новый пароль (с хэшированием).
-    """
+
     reset_obj = (
         PasswordResetCode.objects
         .select_related("user")
@@ -189,10 +172,7 @@ def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
 ## Topic and categories -----------------------------------------------------------------------------------------------------
 
 def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
-    """
-    Вспомогательная функция: проверяет, может ли пользователь менять или удалять тему.
-    Доступ разрешён создателю темы, модератору или администратору.
-    """
+
     user = User.objects.filter(id=user_id).first()
     if not user:
         raise ValidationError("Пользователь не найден.")
@@ -206,9 +186,7 @@ def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
     return user
 
 def get_all_categories() -> list[dict]:
-    """
-    Возвращает список всех категорий для фильтров и формы создания темы.
-    """
+
     categories=Category.objects.all().order_by("title")
     return [{"id":cat.id,"title":cat.title} for cat in categories]
 
@@ -218,9 +196,7 @@ def get_topics(
     search_query: str = None,
     sort_by: str = "-created_at"
 ) -> list[dict]:
-    """
-    Возвращает отфильтрованный и отсортированный список тем.
-    """
+
 
     allowed_sorts = {
         "-created_at", "created_at",
@@ -262,10 +238,7 @@ def get_topics(
     ]
 
 def get_topic_detail(topic_id: int, current_user_id: int = None) -> dict | None:
-    """
-    Увеличивает счётчик просмотров на 1 и возвращает полную информацию о теме,
-    включая статус подписки и оценку текущего пользователя.
-    """
+
     updated_count = Topic.objects.filter(id=topic_id).update(views_count=F("views_count") + 1)
     if not updated_count:
         return None
@@ -314,9 +287,7 @@ def create_topic(
     description: str,
     category_ids: list[int] = None
 ) -> dict:
-    """
-    Создаёт новую тему и привязывает к ней выбранные категории.
-    """
+
     creator=User.objects.filter(id=creator_id).first()
     if not creator:
         raise ValidationError("Автор не найден.")
@@ -350,9 +321,7 @@ def update_topic(
     description: str = None,
     category_ids: list[int] = None
 ) -> dict:
-    """
-    Обновляет заголовок, описание или категории темы (доступно автору или модератору/админу).
-    """
+
     topic=Topic.objects.filter(id=topic_id).first()
     if not topic:
         raise ValidationError("Тема не найдена.")
@@ -382,10 +351,7 @@ def update_topic(
     }
 
 def change_topic_status(topic_id: int, user_id: int, new_status: str) -> dict:
-    """
-    Меняет статус темы ('open', 'closed', 'pinned').
-    Закреплять ('pinned') могут только модераторы и админы.
-    """
+
     topic = Topic.objects.filter(id=topic_id).first()
     if not topic:
         raise ValidationError("Тема не найдена.")
@@ -408,9 +374,7 @@ def change_topic_status(topic_id: int, user_id: int, new_status: str) -> dict:
     }
 
 def delete_topic(topic_id: int, user_id: int) -> bool:
-    """
-    Удаляет тему из базы данных (доступно автору или модератору/админу).
-    """
+
     topic = Topic.objects.filter(id=topic_id).first()
     if not topic:
         raise ValidationError("Тема не найдена.")
@@ -420,9 +384,7 @@ def delete_topic(topic_id: int, user_id: int) -> bool:
     return True
 
 def create_category(user_id: int, title: str) -> dict:
-    """
-    Создаёт новую категорию (доступно только модераторам и администраторам).
-    """
+
     user = User.objects.filter(id=user_id).first()
     if not user or user.role not in ("moderator", "admin"):
         raise PermissionDenied("Создавать категории могут только модераторы и администраторы.")
@@ -443,9 +405,7 @@ def create_category(user_id: int, title: str) -> dict:
     }
 
 def delete_category(user_id: int, category_id: int) -> bool:
-    """
-    Удаляет категорию из базы данных (доступно только модераторам и администраторам).
-    """
+
     user = User.objects.filter(id=user_id).first()
     if not user or user.role not in ("moderator", "admin"):
         raise PermissionDenied("Удалять категории могут только модераторы и администраторы.")
@@ -460,15 +420,12 @@ def delete_category(user_id: int, category_id: int) -> bool:
 ## Message Attachment Notification ----------------------------------------------------------------------------------------
 
 def _is_image_file(file_obj) -> bool:
-    """Определяет по расширению файла, является ли он изображением."""
+
     ext = os.path.splitext(file_obj.name)[1].lower()
     return ext in IMAGE_EXTENSIONS
 
 def get_topic_messages(topic_id: int, current_user_id: int = None) -> list[dict]:
-    """
-    Возвращает список всех сообщений в теме с вложениями и оценкой текущего пользователя.
-    Для удалённых сообщений (is_deleted=True) скрывает реальный текст и файлы.
-    """
+
     messages = (
         Message.objects
         .filter(topic_id=topic_id)
@@ -532,10 +489,7 @@ def create_message(
     parent_id: int = None,
     files: list = None
 ) -> dict:
-    """
-    Создаёт новое сообщение в теме, сохраняет прикреплённые файлы,
-    увеличивает счётчик replies_count и рассылает уведомления подписчикам темы.
-    """
+
     topic = Topic.objects.filter(id=topic_id).first()
     if not topic:
         raise ValidationError("Тема не найдена.")
@@ -610,9 +564,7 @@ def create_message(
 
 
 def update_message(message_id: int, user_id: int, new_text: str) -> dict:
-    """
-    Редактирует текст сообщения (доступно только автору, если сообщение не удалено).
-    """
+
     message = Message.objects.select_related("sender", "topic").filter(id=message_id).first()
     if not message:
         raise ValidationError("Сообщение не найдено.")
@@ -642,10 +594,7 @@ def update_message(message_id: int, user_id: int, new_text: str) -> dict:
 
 @transaction.atomic
 def delete_message(message_id: int, user_id: int) -> bool:
-    """
-    Мягкое удаление сообщения: ставит is_deleted=True и уменьшает replies_count темы.
-    Доступно автору сообщения, модератору или администратору.
-    """
+
     message = Message.objects.filter(id=message_id).first()
     if not message:
         raise ValidationError("Сообщение не найдено.")
@@ -679,10 +628,7 @@ def delete_message(message_id: int, user_id: int) -> bool:
 
 @transaction.atomic
 def rate_topic(topic_id: int, user_id: int, value: float) -> dict:
-    """
-    Создаёт или обновляет оценку темы (от 0.0 до 5.0 с шагом 0.5)
-    и пересчитывает средний рейтинг в модели Topic.
-    """
+
     valid_scores = {choice[0] for choice in TopicReaction.REACTION_CHOICES}
     if value not in valid_scores:
         raise ValidationError("Недопустимая оценка. Разрешены значения от 0.0 до 5.0 с шагом 0.5.")
@@ -719,10 +665,7 @@ def rate_topic(topic_id: int, user_id: int, value: float) -> dict:
 
 @transaction.atomic
 def rate_message(message_id: int, user_id: int, value: float) -> dict:
-    """
-    Создаёт или обновляет оценку сообщения (от 0.0 до 5.0 с шагом 0.5)
-    и пересчитывает средний рейтинг в модели Message.
-    """
+
     valid_scores = {choice[0] for choice in MessageReaction.REACTION_CHOICES}
     if value not in valid_scores:
         raise ValidationError("Недопустимая оценка. Разрешены значения от 0.0 до 5.0 с шагом 0.5.")
@@ -761,10 +704,7 @@ def rate_message(message_id: int, user_id: int, value: float) -> dict:
 
 
 def toggle_topic_subscription(topic_id: int, user_id: int) -> dict:
-    """
-    Переключает подписку пользователя на тему:
-    если подписка есть — удаляет её, если нет — создаёт.
-    """
+
     if not Topic.objects.filter(id=topic_id).exists():
         raise ValidationError("Тема не найдена.")
 
@@ -793,9 +733,7 @@ def toggle_topic_subscription(topic_id: int, user_id: int) -> dict:
 
 
 def get_user_subscriptions(user_id: int) -> list[dict]:
-    """
-    Возвращает список тем, на которые подписан пользователь (от новых подписок к старым).
-    """
+
     subscriptions = (
         TopicSubscription.objects
         .filter(subscriber_id=user_id)
@@ -829,9 +767,7 @@ def get_user_subscriptions(user_id: int) -> list[dict]:
 
 ## Notifications ------------------------------------------------------------------------
 def get_user_notifications(user_id: int, unread_only: bool = False) -> dict:
-    """
-    Возвращает список уведомлений пользователя и общее количество непрочитанных
-    """
+
     queryset = (
         Notification.objects
         .filter(recipient_id=user_id)
@@ -873,9 +809,7 @@ def get_user_notifications(user_id: int, unread_only: bool = False) -> dict:
 
 
 def mark_notification_read(notification_id: int, user_id: int) -> bool:
-    """
-    Отмечает одно конкретное уведомление как прочитанное (с проверкой владельца).
-    """
+
     updated = Notification.objects.filter(
         id=notification_id,
         recipient_id=user_id
@@ -888,10 +822,7 @@ def mark_notification_read(notification_id: int, user_id: int) -> bool:
 
 
 def mark_all_notifications_read(user_id: int) -> int:
-    """
-    Отмечает все непрочитанные уведомления пользователя как прочитанные.
-    Возвращает количество обновлённых записей.
-    """
+
     return Notification.objects.filter(
         recipient_id=user_id,
         is_read=False
@@ -901,10 +832,7 @@ def mark_all_notifications_read(user_id: int) -> int:
 ## Personal Chats  Messages ---------------------------------------------------------------------------------
 
 def get_or_create_chat(user_a_id: int, user_b_id: int) -> dict:
-    """
-    Возвращает существующий или создаёт новый личный чат между двумя пользователями.
-    Автоматически ставит меньший ID в user1, а больший — в user2 (для CheckConstraint).
-    """
+
     if user_a_id == user_b_id:
         raise ValidationError("Нельзя создать личный чат с самим собой.")
 
@@ -933,10 +861,7 @@ def get_or_create_chat(user_a_id: int, user_b_id: int) -> dict:
 
 
 def get_user_chats(user_id: int) -> list[dict]:
-    """
-    Возвращает список всех диалогов пользователя с информацией о собеседнике,
-    последнем сообщении и количестве непрочитанных входящих сообщений.
-    """
+
     chats = (
         Chat.objects
         .filter(Q(user1_id=user_id) | Q(user2_id=user_id))
@@ -986,10 +911,7 @@ def get_user_chats(user_id: int) -> list[dict]:
 
 @transaction.atomic
 def get_chat_messages(chat_id: int, user_id: int) -> list[dict]:
-    """
-    Возвращает историю сообщений в личном чате и автоматически помечает
-    все входящие сообщения собеседника как прочитанные (is_read=True).
-    """
+
     chat = Chat.objects.filter(id=chat_id).first()
     if not chat:
         raise ValidationError("Чат не найден.")
@@ -1038,9 +960,7 @@ def send_personal_message(
     text: str,
     files: list = None
 ) -> dict:
-    """
-    Отправляет личное сообщение в чат (опционально с прикреплёнными файлами).
-    """
+
     chat = Chat.objects.filter(id=chat_id).first()
     if not chat:
         raise ValidationError("Чат не найден.")

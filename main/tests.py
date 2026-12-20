@@ -4,7 +4,7 @@ import tempfile
 from datetime import timedelta
 from urllib.parse import urlparse, parse_qs
 from allauth.socialaccount.adapter import get_adapter
-from django.contrib.auth.models import AnonymousUser
+
 from django.core import mail
 from django.core.exceptions import ValidationError, PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -13,13 +13,11 @@ from django.utils import timezone
 
 from main import services
 from main.models import PasswordResetCode
-from unittest.mock import patch, MagicMock
-from django.test import TestCase, RequestFactory
-from django.contrib.sessions.middleware import SessionMiddleware
-from django.contrib.messages.middleware import MessageMiddleware
-from allauth.socialaccount.models import SocialApp, SocialAccount, SocialLogin
+from unittest.mock import patch
+from django.test import TestCase
+from allauth.socialaccount.models import  SocialAccount, SocialLogin
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
-from allauth.socialaccount.helpers import complete_social_login
+
 from main.models import User
 
 TEMP_MEDIA_ROOT = tempfile.mkdtemp()
@@ -40,7 +38,7 @@ TEST_PROVIDERS = {
 @override_settings(SOCIALACCOUNT_PROVIDERS=TEST_PROVIDERS, SOCIALACCOUNT_LOGIN_ON_GET=True)
 class GoogleAuthTests(TestCase):
     def test_google_registration_and_login(self):
-        # 1. Инициируем вход — allauth генерирует валидный state и редиректит на Google
+
         init_response = self.client.get("/accounts/google/login/")
         self.assertEqual(init_response.status_code, 302)
 
@@ -54,7 +52,7 @@ class GoogleAuthTests(TestCase):
             "name": "Ivan Petrov",
         }
 
-        # 2. Создаём функцию-заглушку для complete_login, которая подставляет реальный provider из adapter
+
         def fake_complete_login(request, app, token, **kwargs):
             provider = get_adapter(request).get_provider(request, provider="google")
             return SocialLogin(
@@ -67,7 +65,7 @@ class GoogleAuthTests(TestCase):
                 ),
             )
 
-        # 3. Подменяем обмен кода на токен и complete_login
+
         with (
             patch(
                 "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
@@ -80,10 +78,10 @@ class GoogleAuthTests(TestCase):
                 {"code": "fake_auth_code", "state": state},
             )
 
-        # 4. Проверяем успешный редирект (302)
+
         self.assertEqual(response.status_code, 302)
 
-        # 5. Проверяем создание пользователя в БД и привязку Google
+
         created_user = User.objects.filter(email="ivan.petrov@gmail.com").first()
         self.assertIsNotNone(created_user)
         self.assertEqual(created_user.role, "user")
