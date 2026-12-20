@@ -76,7 +76,11 @@
                                 <div class="card-top">
                                     <div class="author-row">
                                         {% if topic.creator %}
-                                            <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
+                                            {% if topic.creator.profile_photo_path %}
+                                                <img src="{{ topic.creator.profile_photo_path.url }}" alt="{{ topic.creator.username }}" class="avatar">
+                                            {% else %}
+                                                <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
+                                            {% endif %}
                                             <div>
                                                 <a href="{% url 'start_chat' topic.creator.id %}" class="author-name">@{{ topic.creator.username }}</a>
                                                 <span class="post-time">{{ topic.created_at|date:"d M, H:i" }}</span>
@@ -119,7 +123,7 @@
                                     <div class="rating-buttons" id="rate-group-{{ topic.id }}">
                                         {% for i in "12345" %}
                                             <button type="button"
-                                                    class="rate-btn {% if topic.my_score|stringformat:'s' == i %}selected{% endif %}"
+                                                    class="rate-btn {% if topic.my_score|stringformat:'d' == i %}selected{% endif %}"
                                                     data-id="{{ topic.id }}"
                                                     data-score="{{ i }}"
                                                     onclick="rateTopic(this)">{{ i }}</button>
@@ -128,19 +132,24 @@
                                 </div>
 
                                 <div class="card-actions">
-                                    <button type="button"
-                                            class="icon-btn"
-                                            data-id="{{ topic.id }}"
-                                            data-delta="1"
-                                            onclick="reactTopic(this)">
-                                        ▲ <span id="react-{{ topic.id }}">{{ topic.replies_count|default:"0" }}</span>
-                                    </button>
-                                    <button type="button"
-                                            class="icon-btn"
-                                            data-id="{{ topic.id }}"
-                                            data-delta="-1"
-                                            onclick="reactTopic(this)">▼</button>
-                                    <a href="/topic/{{ topic.id }}/" class="icon-btn">💬 {{ topic.replies_count|default:"0" }}</a>
+                                    <div class="vote-group" id="vote-{{ topic.id }}">
+                                        <button type="button"
+                                                class="vote-btn vote-up {% if topic.my_vote == 1 %}active{% endif %}"
+                                                data-id="{{ topic.id }}"
+                                                data-delta="1"
+                                                aria-label="Нравится"
+                                                {% if topic.my_vote == 1 %}disabled{% endif %}
+                                                onclick="reactTopic(this)">▲</button>
+                                        <span class="vote-score" id="react-{{ topic.id }}">{{ topic.vote_score }}</span>
+                                        <button type="button"
+                                                class="vote-btn vote-down {% if topic.my_vote == -1 %}active{% endif %}"
+                                                data-id="{{ topic.id }}"
+                                                data-delta="-1"
+                                                aria-label="Не нравится"
+                                                {% if topic.my_vote == -1 %}disabled{% endif %}
+                                                onclick="reactTopic(this)">▼</button>
+                                    </div>
+                                    <a href="{% url 'topic_detail' topic.id %}" class="icon-btn">💬 {{ topic.comments_count }}</a>
                                 </div>
                             </div>
                         </article>
@@ -156,12 +165,10 @@
                     {% for u in all_users %}
                         <div class="user-item">
                             <div>
-                                <strong>@{{ u.username }}</strong>
+                                <strong title="@{{ u.username }}">@{{ u.username }}</strong>
                             </div>
                             <a href="{% url 'start_chat' u.id %}" class="btn btn-primary btn-sm">Написать</a>
                         </div>
-                    {% empty %}
-                        <span class="post-time">Других пользователей нет.</span>
                     {% endfor %}
                 </div>
             </aside>
@@ -169,68 +176,85 @@
     </div>
 
     <script>
-        function getCookie(name) {
-            let cookieValue = null;
-            if (document.cookie && document.cookie !== '') {
-                const cookies = document.cookie.split(';');
-                for (let i = 0; i < cookies.length; i++) {
-                    const cookie = cookies[i].trim();
-                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                        break;
-                    }
-                }
-            }
-            return cookieValue;
+    function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(";").shift();
+        return "";
+    }
+
+    async function reactTopic(btn) {
+        const topicId = btn.dataset.id;
+        const delta = Number(btn.dataset.delta);
+
+        const res = await fetch(`/react/${topicId}/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            body: JSON.stringify({ delta }),
+        });
+
+        if (res.status === 401) {
+            window.location.href = "/login/";
+            return;
         }
-        const csrftoken = getCookie('csrftoken');
+        if (!res.ok) return;
 
-        async function rateTopic(btn) {
-            const topicId = btn.dataset.id;
-            const score = btn.dataset.score;
+        const data = await res.json();
+        const wrap = document.getElementById(`vote-${topicId}`);
+        const scoreEl = document.getElementById(`react-${topicId}`);
+        if (scoreEl) scoreEl.textContent = data.score;
 
-            const response = await fetch(`/rate/${topicId}/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrftoken
-                },
-                body: JSON.stringify({ score: score })
+        if (wrap) {
+            const upBtn = wrap.querySelector(".vote-up");
+            const downBtn = wrap.querySelector(".vote-down");
+            if (upBtn) {
+                upBtn.classList.toggle("active", data.my_vote === 1);
+                upBtn.disabled = data.my_vote === 1;
+            }
+            if (downBtn) {
+                downBtn.classList.toggle("active", data.my_vote === -1);
+                downBtn.disabled = data.my_vote === -1;
+            }
+        }
+    }
+
+    async function rateTopic(btn) {
+        const topicId = btn.dataset.id;
+        const score = Number(btn.dataset.score);
+
+        const res = await fetch(`/rate/${topicId}/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            body: JSON.stringify({ score }),
+        });
+
+        if (res.status === 401) {
+            window.location.href = "/login/";
+            return;
+        }
+        if (!res.ok) return;
+
+        const data = await res.json();
+        const badge = document.getElementById(`score-${topicId}`);
+        if (badge) {
+            badge.textContent = data.avg_score
+                ? `★ ${Number(data.avg_score).toFixed(1).replace(".", ",")} (${data.count})`
+                : "★ —";
+        }
+
+        const group = document.getElementById(`rate-group-${topicId}`);
+        if (group) {
+            group.querySelectorAll(".rate-btn").forEach((b) => {
+                b.classList.toggle("selected", Number(b.dataset.score) === Number(data.my_score));
             });
-
-            if (response.ok) {
-                const data = await response.json();
-                document.getElementById(`score-${topicId}`).textContent = `★ ${data.avg_score} (${data.count})`;
-
-                const group = document.getElementById(`rate-group-${topicId}`);
-                const buttons = group.querySelectorAll('.rate-btn');
-                buttons.forEach(b => b.classList.remove('selected'));
-                btn.classList.add('selected');
-            } else {
-                alert('Войдите, чтобы ставить оценки');
-            }
         }
-
-        async function reactTopic(btn) {
-            const topicId = btn.dataset.id;
-            const delta = btn.dataset.delta;
-
-            const response = await fetch(`/react/${topicId}/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrftoken
-                },
-                body: JSON.stringify({ delta: delta })
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                document.getElementById(`react-${topicId}`).textContent = data.reaction;
-            } else {
-                alert('Войдите, чтобы ставить лайки');
-            }
-        }
+    }
     </script>
 </body>
 </html>

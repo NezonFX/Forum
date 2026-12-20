@@ -3,14 +3,14 @@ import json
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count, OuterRef, Subquery
+from django.db.models import Avg, Count, F, OuterRef, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 from . import services
-from .models import Message
 from .forms import TopicForm
-from .models import Topic, TopicReaction
+from .models import Message, Topic, TopicReaction, TopicVote
 
 User = get_user_model()
 
@@ -35,25 +35,46 @@ def topic_create(request):
 def home(request):
     sort = request.GET.get("sort", "new")
 
+    # Отдельные подзапросы, чтобы JOIN-ы не искажали средние и счётчики
+    rating_sq = (
+        TopicReaction.objects.filter(topic=OuterRef("pk"))
+        .values("topic").annotate(v=Avg("reaction")).values("v")
+    )
+    rating_cnt_sq = (
+        TopicReaction.objects.filter(topic=OuterRef("pk"))
+        .values("topic").annotate(v=Count("id")).values("v")
+    )
+    comments_sq = (
+        Message.objects.filter(topic=OuterRef("pk"))  # добавь is_deleted=False, если не нужны удалённые
+        .values("topic").annotate(v=Count("id")).values("v")
+    )
+    score_sq = (
+        TopicVote.objects.filter(topic=OuterRef("pk"))
+        .values("topic").annotate(v=Sum("value")).values("v")
+    )
+
+    topics = Topic.objects.select_related("creator").annotate(
+        avg_rating=Subquery(rating_sq),
+        votes_count=Coalesce(Subquery(rating_cnt_sq), 0),
+        comments_count=Coalesce(Subquery(comments_sq), 0),
+        vote_score=Coalesce(Subquery(score_sq), 0),
+    )
+
     if sort == "hot":
-        topics = Topic.objects.annotate(
-            avg_rating=Avg("reactions__reaction"),
-            votes_count=Count("reactions"),
-        ).order_by("-avg_rating", "-votes_count")
+        topics = topics.order_by(F("avg_rating").desc(nulls_last=True), "-votes_count", "-created_at")
     elif sort == "rated":
-        topics = Topic.objects.annotate(
-            avg_rating=Avg("reactions__reaction"),
-            votes_count=Count("reactions"),
-        ).order_by("-avg_rating")
+        topics = topics.order_by(F("avg_rating").desc(nulls_last=True), "-created_at")
     else:
-        topics = Topic.objects.all().order_by("-created_at")
+        topics = topics.order_by("-created_at")
 
     if request.user.is_authenticated:
-        my_reactions = TopicReaction.objects.filter(
-            topic=OuterRef("pk"),
-            reaction_author=request.user,
+        my_rating = TopicReaction.objects.filter(
+            topic=OuterRef("pk"), reaction_author=request.user
         ).values("reaction")[:1]
-        topics = topics.annotate(my_score=Subquery(my_reactions))
+        my_vote = TopicVote.objects.filter(
+            topic=OuterRef("pk"), user=request.user
+        ).values("value")[:1]
+        topics = topics.annotate(my_score=Subquery(my_rating), my_vote=Subquery(my_vote))
 
     all_users = User.objects.all()
     if request.user.is_authenticated:
@@ -113,22 +134,47 @@ def react_message(request, topic_id):
         return JsonResponse({"error": "Auth required"}, status=401)
 
     try:
-        data = json.loads(request.body)
-        delta = int(data.get("delta", 1))
+        delta = int(json.loads(request.body).get("delta"))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid delta"}, status=400)
 
-        topic = get_object_or_404(Topic, id=topic_id)
-        topic.replies_count += delta
-        if topic.replies_count < 0:
-            topic.replies_count = 0
-        topic.save()
+    if delta not in (1, -1):
+        return JsonResponse({"error": "Invalid delta"}, status=400)
 
-        return JsonResponse({"reaction": topic.replies_count})
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
-    
+    topic = get_object_or_404(Topic, id=topic_id)
+
+    vote, created = TopicVote.objects.get_or_create(
+        topic=topic, user=request.user, defaults={"value": delta}
+    )
+    if created:
+        my_vote = delta
+    elif vote.value == delta:      # повторный клик: снимаем голос
+        my_vote = vote.value
+    else:                          # противоположная стрелка: меняем голос
+        vote.value = delta
+        vote.save(update_fields=["value"])
+        my_vote = delta
+
+    score = TopicVote.objects.filter(topic=topic).aggregate(s=Sum("value"))["s"] or 0
+    return JsonResponse({"score": score, "my_vote": my_vote})
+
+
 def topic_detail(request, topic_id):
+    rating_sq = (
+        TopicReaction.objects.filter(topic=OuterRef("pk"))
+        .values("topic").annotate(v=Avg("reaction")).values("v")
+    )
+    rating_cnt_sq = (
+        TopicReaction.objects.filter(topic=OuterRef("pk"))
+        .values("topic").annotate(v=Count("id")).values("v")
+    )
     topic = get_object_or_404(
-        Topic.objects.select_related("creator").prefetch_related("categories"),
+        Topic.objects.select_related("creator")
+        .prefetch_related("categories")
+        .annotate(
+            avg_rating=Subquery(rating_sq),
+            votes_count=Coalesce(Subquery(rating_cnt_sq), 0),
+        ),
         id=topic_id,
     )
     comments = services.get_topic_messages(

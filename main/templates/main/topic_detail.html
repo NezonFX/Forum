@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ topic.title }} // THE PLAZA</title>
+    <title>{{ topic.title }}</title>
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
-    <link rel="stylesheet" href="{% static 'css/topic_detail.css' %}">
+    <link rel="stylesheet" href="{% static 'css/topic_detail.css' %}?v=3">
 </head>
 <body>
     <div class="container">
@@ -33,11 +33,16 @@
                 {% endfor %}
             {% endif %}
 
+            <!-- ============ Тема ============ -->
             <article class="topic-detail-card">
                 <div class="card-top">
                     <div class="author-row">
                         {% if topic.creator %}
-                            <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
+                            {% if topic.creator.profile_photo_path %}
+                                <img src="{{ topic.creator.profile_photo_path.url }}" alt="{{ topic.creator.username }}" class="avatar">
+                            {% else %}
+                                <div class="avatar">{{ topic.creator.username|slice:":2"|upper }}</div>
+                            {% endif %}
                             <div>
                                 <a href="{% url 'start_chat' topic.creator.id %}" class="author-name">@{{ topic.creator.username }}</a>
                                 <span class="post-time">{{ topic.created_at|date:"d M Y, H:i" }}</span>
@@ -50,7 +55,13 @@
                             </div>
                         {% endif %}
                     </div>
-                    <span class="score-badge">★ {{ topic.rating|floatformat:1 }}</span>
+                    <span class="score-badge">
+                        {% if topic.avg_rating %}
+                            ★ {{ topic.avg_rating|floatformat:1 }} ({{ topic.votes_count }})
+                        {% else %}
+                            ★ —
+                        {% endif %}
+                    </span>
                 </div>
 
                 <h1 class="topic-detail-title">{{ topic.title }}</h1>
@@ -68,9 +79,10 @@
                 {% endif %}
             </article>
 
+            <!-- ============ Обсуждение ============ -->
             <section class="comments-box">
                 <div class="comments-header">
-                    <h2 class="widget-title" style="margin: 0; border: 0; padding: 0;">Обсуждение</h2>
+                    <h2 class="widget-title comments-title">Обсуждение</h2>
                     <span class="comments-count">{{ comments|length }}</span>
                 </div>
 
@@ -78,13 +90,16 @@
                     <form method="post" action="{% url 'comment_create' topic.id %}" enctype="multipart/form-data" class="comment-form">
                         {% csrf_token %}
                         <input type="hidden" name="parent_id" id="comment-parent-id" value="">
+
                         <div id="reply-indicator" class="reply-indicator" hidden>
-                            Ответ <span id="reply-target-id"></span>
+                            Ответ для <span id="reply-target-id"></span>
                             <button type="button" id="cancel-reply" class="btn btn-sm">Отмена</button>
                         </div>
+
                         <textarea name="text" rows="3" placeholder="Написать комментарий..." required></textarea>
+
                         <div class="comment-form-footer">
-                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <div class="file-upload-row">
                                 <label class="file-upload-label">
                                     <span>+ Файлы</span>
                                     <input type="file" name="files" id="comment-files-input" class="file-upload-input" multiple>
@@ -95,7 +110,7 @@
                         </div>
                     </form>
                 {% elif topic.status == "closed" %}
-                    <p class="post-time">Тема закрыта - новые комментарии отключены.</p>
+                    <p class="post-time">Тема закрыта, новые комментарии отключены.</p>
                 {% else %}
                     <p class="post-time"><a href="{% url 'login' %}"><strong>Войдите</strong></a>, чтобы оставить комментарий.</p>
                 {% endif %}
@@ -103,65 +118,75 @@
                 <div class="comments-list">
                     {% for c in comments %}
                         <article class="comment-item {% if c.parent_id %}comment-reply{% endif %}" data-comment-id="{{ c.id }}">
-                            <div class="comment-head">
-                                <div class="comment-meta">
-                                    <strong>@{{ c.sender_username }}</strong>
-                                    <span>{{ c.created_at }}</span>
-                                    {% if c.is_edited %}<span class="comment-badge">изм.</span>{% endif %}
-                                    {% if c.parent_id %}
-                                        <span class="comment-badge">
-                                            ответ @{% if c.parent_author %}{{ c.parent_author }}{% else %}{{ c.sender_username }}{% endif %}
-                                        </span>
+                            <div class="comment-avatar" aria-hidden="true">{{ c.sender_username|slice:":2"|upper }}</div>
+
+                            <div class="comment-main">
+                                <div class="comment-head">
+                                    <div class="comment-meta">
+                                        <strong class="comment-author">@{{ c.sender_username }}</strong>
+                                        <span class="comment-date">{{ c.created_at }}</span>
+                                        {% if c.is_edited %}<span class="comment-badge">изм.</span>{% endif %}
+                                        {% if c.parent_id %}
+                                            <span class="comment-badge comment-badge-reply">
+                                                ↳ @{% if c.parent_author %}{{ c.parent_author }}{% else %}{{ c.sender_username }}{% endif %}
+                                            </span>
+                                        {% endif %}
+                                    </div>
+
+                                    {% if not c.is_deleted and user.is_authenticated %}
+                                        <div class="comment-menu-wrap">
+                                            <button type="button" class="comment-menu-trigger js-menu-toggle" aria-label="Действия с комментарием" aria-haspopup="menu" aria-expanded="false">⋮</button>
+                                            <div class="comment-menu-popover" role="menu">
+                                                {% if topic.status != "closed" %}
+                                                    <button type="button" role="menuitem" class="menu-item js-reply" data-id="{{ c.id }}" data-author="{{ c.sender_username }}">
+                                                        <span class="menu-icon" aria-hidden="true">↩</span> Ответить
+                                                    </button>
+                                                {% endif %}
+                                                {% if user.id == c.sender_id and topic.status != "closed" %}
+                                                    <button type="button" role="menuitem" class="menu-item js-edit-toggle" data-target="edit-{{ c.id }}">
+                                                        <span class="menu-icon" aria-hidden="true">✎</span> Редактировать
+                                                    </button>
+                                                {% endif %}
+                                                {% if user.id == c.sender_id or user.role == "moderator" or user.role == "admin" %}
+                                                    <form method="post" action="{% url 'comment_delete' c.id %}" class="inline-form">
+                                                        {% csrf_token %}
+                                                        <button type="submit" role="menuitem" class="menu-item menu-item-danger">
+                                                            <span class="menu-icon" aria-hidden="true">✕</span> Удалить
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
+                                        </div>
                                     {% endif %}
                                 </div>
 
-                                {% if not c.is_deleted and user.is_authenticated %}
-                                    <div class="comment-menu-wrap">
-                                        <button type="button" class="btn btn-sm comment-menu-trigger js-menu-toggle" aria-label="Действия с комментарием" aria-expanded="false">⋮</button>
-                                        <div class="comment-menu-popover" role="menu">
-                                            {% if topic.status != "closed" %}
-                                                <button type="button" class="btn btn-sm js-reply" data-id="{{ c.id }}" data-author="{{ c.sender_username }}">Ответить</button>
+                                <p class="comment-text">{{ c.text }}</p>
+
+                                {% if not c.is_deleted and c.attachments %}
+                                    <div class="comment-attachments">
+                                        {% for att in c.attachments %}
+                                            {% if att.is_image %}
+                                                <img src="{{ att.url }}" alt="вложение" loading="lazy">
+                                            {% else %}
+                                                <a href="{{ att.url }}" target="_blank" rel="noopener" class="btn btn-sm">Файл #{{ att.id }}</a>
                                             {% endif %}
-                                            {% if user.id == c.sender_id and topic.status != "closed" %}
-                                                <button type="button" class="btn btn-sm js-edit-toggle" data-target="edit-{{ c.id }}">Редактировать</button>
-                                            {% endif %}
-                                            {% if user.id == c.sender_id or user.role == "moderator" or user.role == "admin" %}
-                                                <form method="post" action="{% url 'comment_delete' c.id %}" class="inline-form">
-                                                    {% csrf_token %}
-                                                    <button type="submit" class="btn btn-coral btn-sm">Удалить</button>
-                                                </form>
-                                            {% endif %}
-                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+
+                                {% if not c.is_deleted and user.is_authenticated and user.id == c.sender_id and topic.status != "closed" %}
+                                    <div id="edit-{{ c.id }}" class="comment-edit-box" hidden>
+                                        <form method="post" action="{% url 'comment_update' c.id %}" class="comment-edit-form">
+                                            {% csrf_token %}
+                                            <textarea name="text" rows="2" required>{{ c.text }}</textarea>
+                                            <div class="form-actions">
+                                                <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
+                                                <button type="button" class="btn btn-sm js-edit-cancel" data-target="edit-{{ c.id }}">Отмена</button>
+                                            </div>
+                                        </form>
                                     </div>
                                 {% endif %}
                             </div>
-
-                            <p class="comment-text">{{ c.text }}</p>
-
-                            {% if not c.is_deleted and c.attachments %}
-                                <div class="comment-attachments">
-                                    {% for att in c.attachments %}
-                                        {% if att.is_image %}
-                                            <img src="{{ att.url }}" alt="вложение" loading="lazy">
-                                        {% else %}
-                                            <a href="{{ att.url }}" target="_blank" rel="noopener" class="btn btn-sm">Файл #{{ att.id }}</a>
-                                        {% endif %}
-                                    {% endfor %}
-                                </div>
-                            {% endif %}
-
-                            {% if not c.is_deleted and user.is_authenticated and user.id == c.sender_id and topic.status != "closed" %}
-                                <div id="edit-{{ c.id }}" class="comment-edit-box" hidden>
-                                    <form method="post" action="{% url 'comment_update' c.id %}" class="comment-edit-form">
-                                        {% csrf_token %}
-                                        <textarea name="text" rows="2" required>{{ c.text }}</textarea>
-                                        <div style="display: flex; gap: 8px;">
-                                            <button type="submit" class="btn btn-primary btn-sm">Сохранить</button>
-                                            <button type="button" class="btn btn-sm js-edit-cancel" data-target="edit-{{ c.id }}">Отмена</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            {% endif %}
                         </article>
                     {% empty %}
                         <p class="post-time">Комментариев пока нет. Будь первым.</p>
@@ -178,13 +203,12 @@
             const targetSpan = document.getElementById("reply-target-id");
             const cancelBtn = document.getElementById("cancel-reply");
 
+            /* ---------- меню «⋮» ---------- */
             const closeAllMenus = (exceptWrap = null) => {
                 document.querySelectorAll(".comment-menu-wrap.is-open").forEach((wrap) => {
-                    if (wrap !== exceptWrap) {
-                        wrap.classList.remove("is-open");
-                        const btn = wrap.querySelector(".js-menu-toggle");
-                        if (btn) btn.setAttribute("aria-expanded", "false");
-                    }
+                    if (wrap === exceptWrap) return;
+                    wrap.classList.remove("is-open");
+                    wrap.querySelector(".js-menu-toggle")?.setAttribute("aria-expanded", "false");
                 });
             };
 
@@ -201,15 +225,17 @@
             });
 
             document.addEventListener("click", (e) => {
-                if (!e.target.closest(".comment-menu-wrap")) {
-                    closeAllMenus();
-                }
+                if (!e.target.closest(".comment-menu-wrap")) closeAllMenus();
             });
 
             document.addEventListener("keydown", (e) => {
-                if (e.key === "Escape") closeAllMenus();
+                if (e.key !== "Escape") return;
+                const open = document.querySelector(".comment-menu-wrap.is-open .js-menu-toggle");
+                closeAllMenus();
+                open?.focus();
             });
 
+            /* ---------- ответ ---------- */
             if (parentInput && indicator && targetSpan && cancelBtn) {
                 document.querySelectorAll(".js-reply").forEach((btn) => {
                     btn.addEventListener("click", () => {
@@ -217,7 +243,9 @@
                         targetSpan.textContent = `@${btn.dataset.author || btn.dataset.id}`;
                         indicator.hidden = false;
                         closeAllMenus();
-                        parentInput.closest("form")?.querySelector("textarea")?.focus();
+                        const form = parentInput.closest("form");
+                        form?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        form?.querySelector("textarea")?.focus({ preventScroll: true });
                     });
                 });
 
@@ -227,6 +255,7 @@
                 });
             }
 
+            /* ---------- редактирование ---------- */
             document.querySelectorAll(".js-edit-toggle").forEach((btn) => {
                 btn.addEventListener("click", () => {
                     const box = document.getElementById(btn.dataset.target);
@@ -244,14 +273,13 @@
                 });
             });
 
+            /* ---------- файлы ---------- */
             const filesInput = document.getElementById("comment-files-input");
             const filesName = document.getElementById("comment-files-name");
             if (filesInput && filesName) {
                 filesInput.addEventListener("change", () => {
                     const count = filesInput.files.length;
-                    filesName.textContent = count
-                        ? `Выбрано файлов: ${count}`
-                        : "Файлы не выбраны";
+                    filesName.textContent = count ? `Выбрано файлов: ${count}` : "Файлы не выбраны";
                 });
             }
         })();

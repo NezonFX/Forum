@@ -1,4 +1,4 @@
-{% load static %}
+{% load static socialaccount %}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -64,6 +64,19 @@
 
                 <button type="submit">Войти</button>
             </form>
+
+            <div class="auth-extra-actions">
+                <a href="{% url 'account_reset_password' %}" class="btn btn-light">Сбросить пароль</a>
+                <a href="{% url 'register' %}" class="btn btn-accent">Регистрация</a>
+            </div>
+
+            <div class="oauth-block">
+                <span class="oauth-label">Быстрый вход</span>
+                <div class="oauth-actions">
+                    <a href="{% provider_login_url 'google' process='login' %}" class="btn btn-light">Google</a>
+                    <a href="{% provider_login_url 'github' process='login' %}" class="btn btn-dark">GitHub</a>
+                </div>
+            </div>
 
             <p class="bottom-link">Нет аккаунта? <a href="{% url 'register' %}">Регистрация</a></p>
         </div>
