@@ -10,8 +10,7 @@
     <div class="page-wrap">
         <header class="site-header">
             <div class="brand-group">
-                <a href="{% url 'home' %}" class="brand-title"></a>
-                <span class="version-badge"></span>
+                <a href="{% url 'home' %}" class="brand-title">Forum VVP</a>
             </div>
 
             <nav class="header-nav">
@@ -24,6 +23,7 @@
         <div class="box">
             <span class="zine-tag">НОВЫЙ АККАУНТ</span>
             <h2>Регистрация</h2>
+            <p class="welcome-text">Добро пожаловать на Forum VVP! Создай аккаунт, чтобы писать посты, оценивать темы и общаться в личке.</p>
 
             {% if messages %}
                 {% for message in messages %}
