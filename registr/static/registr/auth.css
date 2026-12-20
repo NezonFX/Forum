@@ -326,3 +326,45 @@ button:hover, .btn:hover {
         grid-template-columns: 1fr;
     }
 }
+.auth-extra-actions,
+.oauth-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.auth-extra-actions .btn,
+.oauth-actions .btn {
+    margin-top: 0;
+}
+
+.btn-accent {
+    background: #e5ff00;
+    color: #111111;
+}
+
+.btn-accent:hover {
+    background: #d8f200;
+}
+
+.oauth-block {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1.5px dashed #111111;
+}
+
+.oauth-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+@media (max-width: 600px) {
+    .auth-extra-actions,
+    .oauth-actions {
+        grid-template-columns: 1fr;
+    }
+}

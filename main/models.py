@@ -237,6 +237,33 @@ class TopicReaction(models.Model):
     def __str__(self):
         return f"{self.reaction_author} оценил тему #{self.topic.id} на {self.reaction}"
 
+class TopicVote(models.Model):
+    topic = models.ForeignKey(
+        Topic,
+        on_delete=models.CASCADE,
+        related_name="votes",
+        verbose_name="Тема",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="topic_votes",
+        verbose_name="Пользователь",
+    )
+    value = models.SmallIntegerField(
+        choices=[(1, "▲"), (-1, "▼")],
+        verbose_name="Голос",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "topic"], name="unique_user_topic_vote"),
+            models.CheckConstraint(condition=models.Q(value__in=[1, -1]), name="topic_vote_value_valid"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} → тема #{self.topic_id}: {self.value}"
+
 class TopicSubscription(models.Model):
     subscriber = models.ForeignKey(
         settings.AUTH_USER_MODEL,

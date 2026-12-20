@@ -58,7 +58,7 @@ def update_user_profile(user_id, email=None, avatar_file=None):
     if not user:
         raise ValidationError("Пользователь не найден.")
 
-    if email is not None and email!= user.email:
+    if email is not None and email != user.email:
         if User.objects.filter(email=email).exclude(id=user_id).exists():
             raise ValidationError("Этот email уже используется другим аккаунтом.")
         user.email = email
@@ -81,12 +81,12 @@ def change_user_role(admin_id:int, target_user_id:int, new_role):
     if new_role not in valid_roles:
         raise ValidationError(f"Недопустимая роль. Доступные варианты: {', '.join(valid_roles)}")
 
-    target_user=User.objects.filter(id=target_user_id).first()
+    target_user = User.objects.filter(id=target_user_id).first()
     if not target_user:
         raise ValidationError("Целевой пользователь не найден.")
 
-    target_user.role=new_role
-    target_user.is_staff=new_role in ("moderator", "admin")
+    target_user.role = new_role
+    target_user.is_staff = new_role in ("moderator", "admin")
     target_user.save(update_fields=["role", "is_staff"])
 
     return {
@@ -94,15 +94,14 @@ def change_user_role(admin_id:int, target_user_id:int, new_role):
         "role": target_user.role,
     }
 
+
 def get_user_profile(user_id: int) -> dict | None:
 
     user = (
         User.objects
         .filter(id=user_id)
         .annotate(
-            # Считаем количество созданных пользователем тем
             topics_count=Count('topics', distinct=True),
-            # Считаем только активные (не удалённые) сообщения пользователя
             messages_count=Count(
                 'messages',
                 filter=Q(messages__is_deleted=False),
@@ -126,6 +125,7 @@ def get_user_profile(user_id: int) -> dict | None:
         "messages_count": user.messages_count,
     }
 
+
 def request_password_reset(email: str) -> bool:
 
     user = User.objects.filter(email=email).first()
@@ -145,6 +145,7 @@ def request_password_reset(email: str) -> bool:
         fail_silently=False,
     )
     return True
+
 
 def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
 
@@ -169,6 +170,7 @@ def confirm_password_reset(email: str, code: str, new_password: str) -> bool:
     reset_obj.delete()
     return True
 
+
 ## Topic and categories -----------------------------------------------------------------------------------------------------
 
 def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
@@ -184,6 +186,7 @@ def _check_topic_edit_permission(topic: Topic, user_id: int) -> User:
         raise PermissionDenied("У вас нет прав для изменения этой темы.")
 
     return user
+
 
 def get_all_categories() -> list[dict]:
 
@@ -206,22 +209,22 @@ def get_topics(
     }
 
     if sort_by not in allowed_sorts:
-        sort_by="-created_at"
+        sort_by = "-created_at"
 
-    queryset=Topic.objects.select_related("creator").prefetch_related("categories")
+    queryset = Topic.objects.select_related("creator").prefetch_related("categories")
 
     if category_ids:
         for category_id in category_ids:
             queryset = queryset.filter(categories__id=category_id)
 
-    if status  is not None:
-        queryset = queryset.filter(status  =status )
+    if status is not None:
+        queryset = queryset.filter(status=status)
 
     if search_query:
         queryset = queryset.filter(
             Q(title__icontains=search_query) | Q(description__icontains=search_query)
         )
-    topics=queryset.distinct().order_by(sort_by)
+    topics = queryset.distinct().order_by(sort_by)
     return [
         {
             "id": topic.id,
@@ -237,12 +240,13 @@ def get_topics(
         for topic in topics
     ]
 
+
 def get_topic_detail(topic_id: int, current_user_id: int = None) -> dict | None:
 
     updated_count = Topic.objects.filter(id=topic_id).update(views_count=F("views_count") + 1)
     if not updated_count:
         return None
-    topic=(
+    topic = (
         Topic.objects.select_related("creator")
         .prefetch_related("categories")
         .filter(id=topic_id)
@@ -253,12 +257,10 @@ def get_topic_detail(topic_id: int, current_user_id: int = None) -> dict | None:
     user_reaction = None
 
     if current_user_id is not None:
-        is_subscribed=TopicSubscription.objects.filter(topic_id=topic_id,subscriber_id=current_user_id).exists()
-
-        reaction_obj= TopicReaction.objects.filter(topic_id=topic_id,reaction_author_id=current_user_id).first()
-
+        is_subscribed = TopicSubscription.objects.filter(topic_id=topic_id, subscriber_id=current_user_id).exists()
+        reaction_obj = TopicReaction.objects.filter(topic_id=topic_id, reaction_author_id=current_user_id).first()
         if reaction_obj:
-            user_reaction=reaction_obj.reaction
+            user_reaction = reaction_obj.reaction
 
     return {
         "id": topic.id,
@@ -281,6 +283,7 @@ def get_topic_detail(topic_id: int, current_user_id: int = None) -> dict | None:
         "user_reaction": user_reaction,
     }
 
+
 def create_topic(
     creator_id: int,
     title: str,
@@ -295,13 +298,13 @@ def create_topic(
     if not title or not title.strip():
         raise ValidationError("Заголовок темы не может быть пустым.")
 
-    topic=Topic.objects.create(
+    topic = Topic.objects.create(
         creator=creator,
         title=title.strip(),
         description=description
     )
     if category_ids:
-        valid_categories=Category.objects.filter(id__in=category_ids)
+        valid_categories = Category.objects.filter(id__in=category_ids)
         topic.categories.set(valid_categories)
 
     return {
@@ -313,6 +316,7 @@ def create_topic(
         "categories": [cat.title for cat in topic.categories.all()],
         "created_at": topic.created_at.strftime("%Y-%m-%d %H:%M"),
     }
+
 
 def update_topic(
     topic_id: int,
@@ -326,7 +330,7 @@ def update_topic(
     if not topic:
         raise ValidationError("Тема не найдена.")
 
-    _check_topic_edit_permission(topic,user_id)
+    _check_topic_edit_permission(topic, user_id)
 
     if title is not None:
         if not title.strip():
@@ -334,7 +338,7 @@ def update_topic(
         topic.title = title.strip()
 
     if description is not None:
-        topic.description=description
+        topic.description = description
 
     topic.save()
 
@@ -350,13 +354,14 @@ def update_topic(
         "categories": [cat.title for cat in topic.categories.all()],
     }
 
+
 def change_topic_status(topic_id: int, user_id: int, new_status: str) -> dict:
 
     topic = Topic.objects.filter(id=topic_id).first()
     if not topic:
         raise ValidationError("Тема не найдена.")
 
-    user=_check_topic_edit_permission(topic, user_id)
+    user = _check_topic_edit_permission(topic, user_id)
 
     valid_statuses = {choice[0] for choice in Topic.STATUS_CHOICES}
     if new_status not in valid_statuses:
@@ -373,6 +378,7 @@ def change_topic_status(topic_id: int, user_id: int, new_status: str) -> dict:
         "status": topic.status,
     }
 
+
 def delete_topic(topic_id: int, user_id: int) -> bool:
 
     topic = Topic.objects.filter(id=topic_id).first()
@@ -382,6 +388,7 @@ def delete_topic(topic_id: int, user_id: int) -> bool:
     _check_topic_edit_permission(topic, user_id)
     topic.delete()
     return True
+
 
 def create_category(user_id: int, title: str) -> dict:
 
@@ -398,11 +405,11 @@ def create_category(user_id: int, title: str) -> dict:
 
     category = Category.objects.create(title=clean_title)
 
-
     return {
-        "id":category.id,
+        "id": category.id,
         "title": category.title
     }
+
 
 def delete_category(user_id: int, category_id: int) -> bool:
 
@@ -417,6 +424,7 @@ def delete_category(user_id: int, category_id: int) -> bool:
     category.delete()
     return True
 
+
 ## Message Attachment Notification ----------------------------------------------------------------------------------------
 
 def _is_image_file(file_obj) -> bool:
@@ -424,12 +432,13 @@ def _is_image_file(file_obj) -> bool:
     ext = os.path.splitext(file_obj.name)[1].lower()
     return ext in IMAGE_EXTENSIONS
 
+
 def get_topic_messages(topic_id: int, current_user_id: int = None) -> list[dict]:
 
     messages = (
         Message.objects
         .filter(topic_id=topic_id)
-        .select_related("sender")
+        .select_related("sender", "parent", "parent__sender")
         .prefetch_related("attachments")
         .order_by("created_at")
     )
@@ -476,6 +485,12 @@ def get_topic_messages(topic_id: int, current_user_id: int = None) -> list[dict]
             "user_reaction": user_reactions_map.get(msg.id),
             "attachments": attachments_data,
             "created_at": msg.created_at.strftime("%Y-%m-%d %H:%M"),
+            "parent_author": (
+                msg.parent.sender.username
+                if msg.parent and msg.parent.sender
+                else None
+            ),
+            
         })
 
     return result
@@ -624,6 +639,7 @@ def delete_message(message_id: int, user_id: int) -> bool:
 
     return True
 
+
 ##  Reactions Subscriptions--------------------------------------------------------------------------------------------
 
 @transaction.atomic
@@ -765,7 +781,9 @@ def get_user_subscriptions(user_id: int) -> list[dict]:
         for sub in subscriptions
     ]
 
+
 ## Notifications ------------------------------------------------------------------------
+
 def get_user_notifications(user_id: int, unread_only: bool = False) -> dict:
 
     queryset = (
@@ -829,7 +847,7 @@ def mark_all_notifications_read(user_id: int) -> int:
     ).update(is_read=True)
 
 
-## Personal Chats  Messages ---------------------------------------------------------------------------------
+## Personal Chats Messages ---------------------------------------------------------------------------------
 
 def get_or_create_chat(user_a_id: int, user_b_id: int) -> dict:
 
@@ -841,7 +859,6 @@ def get_or_create_chat(user_a_id: int, user_b_id: int) -> dict:
 
     if not user_a or not user_b:
         raise ValidationError("Один из пользователей не найден.")
-
 
     user1, user2 = (user_a, user_b) if user_a.id < user_b.id else (user_b, user_a)
     companion = user_b
