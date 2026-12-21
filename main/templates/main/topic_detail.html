@@ -12,7 +12,7 @@
 <body>
     <div class="container">
         <header class="topbar">
-            <a href="{% url 'home' %}" class="brand">class="brand-title">forum vvp</a></a>
+            <a href="{% url 'home' %}" class="brand">forum vvp</a></a>
             <div class="nav-actions">
                 <a href="{% url 'home' %}" class="btn">&larr; Лента</a>
                 {% if user.is_authenticated %}
@@ -33,7 +33,6 @@
                 {% endfor %}
             {% endif %}
 
-            <!-- ============ Тема ============ -->
             <article class="topic-detail-card">
                 <div class="card-top">
                     <div class="author-row">
@@ -79,7 +78,6 @@
                 {% endif %}
             </article>
 
-            <!-- ============ Обсуждение ============ -->
             <section class="comments-box">
                 <div class="comments-header">
                     <h2 class="widget-title comments-title">Обсуждение</h2>
@@ -203,7 +201,6 @@
             const targetSpan = document.getElementById("reply-target-id");
             const cancelBtn = document.getElementById("cancel-reply");
 
-            /* ---------- меню «⋮» ---------- */
             const closeAllMenus = (exceptWrap = null) => {
                 document.querySelectorAll(".comment-menu-wrap.is-open").forEach((wrap) => {
                     if (wrap === exceptWrap) return;
@@ -235,7 +232,6 @@
                 open?.focus();
             });
 
-            /* ---------- ответ ---------- */
             if (parentInput && indicator && targetSpan && cancelBtn) {
                 document.querySelectorAll(".js-reply").forEach((btn) => {
                     btn.addEventListener("click", () => {
@@ -255,7 +251,6 @@
                 });
             }
 
-            /* ---------- редактирование ---------- */
             document.querySelectorAll(".js-edit-toggle").forEach((btn) => {
                 btn.addEventListener("click", () => {
                     const box = document.getElementById(btn.dataset.target);
@@ -273,7 +268,6 @@
                 });
             });
 
-            /* ---------- файлы ---------- */
             const filesInput = document.getElementById("comment-files-input");
             const filesName = document.getElementById("comment-files-name");
             if (filesInput && filesName) {
